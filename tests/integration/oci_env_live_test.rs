@@ -31,10 +31,12 @@ use std::os::unix::fs::MetadataExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use caduceus::executor::engine_probe::GIT_SHADOW_FILE_CONTENT;
+use caduceus::executor::engine_probe::{parse_engine_mode, GIT_SHADOW_FILE_CONTENT};
 use caduceus::executor::oci_env_file::OciEnvFile;
 use caduceus::executor::sandbox_renderer::render_with_env_files;
-use caduceus::executor::sandbox_spec::{resolve_with_env, GitShadowKind, SandboxEngine};
+use caduceus::executor::sandbox_spec::{
+    resolve_with_env, EngineMode, GitShadowKind, SandboxEngine,
+};
 use caduceus::infra::config::Config;
 use tempfile::TempDir;
 
@@ -50,7 +52,7 @@ fn engine_binary(engine: SandboxEngine) -> String {
 /// `CADUCEUS_LIVE_TEST_ENGINE` env var (docker|podman) forces a
 /// specific engine so the nightly Podman leg runs against Podman even
 /// on runners that also have Docker.
-fn detect_engine() -> Option<SandboxEngine> {
+fn detect_engine() -> Option<(SandboxEngine, EngineMode)> {
     let forced = std::env::var("CADUCEUS_LIVE_TEST_ENGINE").ok();
     let order: &[SandboxEngine] = match forced.as_deref() {
         Some("podman") => &[SandboxEngine::Podman],
@@ -58,12 +60,19 @@ fn detect_engine() -> Option<SandboxEngine> {
         _ => &[SandboxEngine::Docker, SandboxEngine::Podman],
     };
     for &engine in order {
+        let format_arg = match engine {
+            SandboxEngine::Docker => "{{.SecurityOptions}}",
+            SandboxEngine::Podman => "{{.Host.Security.Rootless}}",
+        };
         let out = Command::new(engine_binary(engine))
-            .args(["info", "--format", "{{.ServerVersion}}"])
+            .args(["info", "--format", format_arg])
             .output();
         if let Ok(out) = out {
             if out.status.success() {
-                return Some(engine);
+                let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+                if let Ok((mode, _remap)) = parse_engine_mode(engine, &stdout) {
+                    return Some((engine, mode));
+                }
             }
         }
     }
@@ -134,8 +143,11 @@ struct Fx {
 /// Build the fixture: a real worktree, facts with the real owner, a
 /// config with the `pass_env` canary, the daemon-private env file,
 /// and the rendered argv with exactly one `--env-file`.
-fn live_fixture(engine: Option<SandboxEngine>, container_script: &str) -> Option<Fx> {
-    let engine = engine?;
+fn live_fixture(
+    detected: Option<(SandboxEngine, EngineMode)>,
+    container_script: &str,
+) -> Option<Fx> {
+    let (engine, engine_mode) = detected?;
     // Digest-pinned image override for gated runs; without it a live
     // `create` cannot resolve a digest, so the run skips.
     let image = std::env::var("CADUCEUS_LIVE_TEST_IMAGE").ok()?;
@@ -143,6 +155,9 @@ fn live_fixture(engine: Option<SandboxEngine>, container_script: &str) -> Option
     let mut cfg = Config::test_defaults(tmp.path());
     {
         let sb = cfg.sandbox.as_mut().expect("sandbox");
+        // Match the probed/forced host engine so identity argv and
+        // the create binary agree (see oci_isolation_live_test).
+        sb.engine = engine;
         sb.image = image;
         // The pass_env canary must be approved in the config, or the
         // resolver's empty-`pass_env` loop never inserts the canary
@@ -169,9 +184,7 @@ fn live_fixture(engine: Option<SandboxEngine>, container_script: &str) -> Option
         state_dir: cfg.state_dir.clone(),
         worktree_uid: std::fs::metadata(&worktree).expect("worktree stat").uid(),
         worktree_gid: std::fs::metadata(&worktree).expect("worktree stat").gid(),
-        engine_mode: caduceus::executor::engine_probe::parse_engine_mode(engine, "[]")
-            .expect("fixture mode")
-            .0,
+        engine_mode,
         git_shadow_kind: GitShadowKind::File,
         git_shadow_host: cfg
             .state_dir
@@ -260,12 +273,12 @@ fn oci_container_env_is_exact_canonical_plus_pass_env() {
         eprintln!("skipping: set CADUCEUS_RUN_ISOLATION_TESTS to drive a live engine env run");
         return;
     }
-    let engine = detect_engine();
-    if engine.is_none() {
+    let detected = detect_engine();
+    if detected.is_none() {
         eprintln!("skipping: no usable Docker/Podman engine for gated live tests");
         return;
     }
-    let fx = live_fixture(engine, "env");
+    let fx = live_fixture(detected, "env");
     let Some(fx) = fx else {
         eprintln!(
             "skipping: CADUCEUS_LIVE_TEST_IMAGE not set (a live create needs a resolvable digest)"
