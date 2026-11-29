@@ -19,11 +19,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 fn caduceus_binary() -> PathBuf {
-    let mut exe = std::env::current_exe().expect("current exe");
-    exe.pop(); // deps
-    exe.pop(); // debug
-    exe.push("caduceus");
-    exe
+    // Prefer the cargo/nextest-provided path. Walking up from
+    // `current_exe()` breaks under nextest's nightly profile when the
+    // package binary was not materialised next to the test binary
+    // (weekly CI: `Os { kind: NotFound }` on spawn).
+    PathBuf::from(env!("CARGO_BIN_EXE_caduceus"))
 }
 
 fn write_huge_state(state_dir: &Path, count: usize) {

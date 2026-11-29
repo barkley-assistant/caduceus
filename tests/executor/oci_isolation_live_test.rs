@@ -187,6 +187,13 @@ fn live_fixture_with(
     // host-backed classification below.
     let tmp = TempDir::new_in(".").expect("tempdir under crate root");
     let mut cfg = Config::test_defaults(tmp.path());
+    // `test_defaults` hardcodes Docker; pin the sandbox engine to the
+    // probed (or CADUCEUS_LIVE_TEST_ENGINE-forced) host engine so the
+    // identity matrix resolves keep-id / --user for the engine that
+    // will actually run the container. Without this, a Podman leg
+    // renders Docker-rootless argv (no --userns) and
+    // podman_keep_id_identity_canary fails.
+    cfg.sandbox.as_mut().expect("sandbox").engine = engine;
     // Digest-pinned image override for hosts with a pre-pulled image;
     // defaults to the test_defaults placeholder (fine for pure argv
     // assertions, but a live `create` needs a resolvable digest).

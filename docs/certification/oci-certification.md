@@ -89,9 +89,15 @@ CI-enforced by `tests/security/posture_catalogue_test.rs`.
 
 | Mode | Placement | What runs |
 |---|---|---|
-| Rootful Docker | **PR gate** — required check `ci / oci-live-certification` | Full suite (all 26 items) |
-| Rootless Docker | Nightly (`oci-live-nightly.yml`, 07:30 UTC) + release certification | Full suite |
-| Podman (Tier-2) | Nightly + release certification | Core sandbox contract subset (items 3, 4, 5, 6, 7, 19, 20, 24, 13, 14, 26, 1, 2 + env) |
+| Rootful Docker | **PR gate** — required check `ci / oci-live-certification`; also release | Full suite (all 26 items) |
+| Rootless Docker | Nightly (`oci-live-nightly.yml`, 07:30 UTC + `workflow_dispatch`) + release | Full suite |
+| Podman (Tier-2) | Nightly + release | Core sandbox contract subset (items 3, 4, 5, 6, 7, 19, 20, 24, 13, 14, 26, 1, 2 + env) |
+
+Nightly and release call the reusable workflow
+`.github/workflows/oci-certify.yml` once per engine (separate jobs),
+so rootful Docker's `:5000` registry and dockerd never collide with
+rootless or Podman. The PR gate keeps its inlined rootful job so the
+required-check name stays `ci / oci-live-certification`.
 
 The Podman leg forces the engine with `CADUCEUS_LIVE_TEST_ENGINE=podman`
 (added to both live files' `detect_engine`), so it exercises Podman
@@ -119,9 +125,12 @@ skip-not-fail when the host engine does not match their mode.
   `CADUCEUS_LIVE_NEUTRALITY_IMAGE` and overrides its own sandbox
   image with it.
 - **Nightly (not merge-gating):** `oci-live-nightly.yml` — rootless
-  Docker and Podman Tier-2, 07:30 UTC daily.
-- **Release:** `release.yml` runs all three modes in the
-  `certify-oci` job; the release job `needs: certify-oci`.
+  Docker and Podman Tier-2 via `oci-certify.yml`, 07:30 UTC daily and
+  on `workflow_dispatch`.
+- **Release:** `release.yml` runs three parallel jobs
+  (`certify-rootful`, `certify-rootless`, `certify-podman`), each
+  calling `oci-certify.yml`; the release job
+  `needs: [certify-rootful, certify-rootless, certify-podman]`.
 - **Local:** the `#[ignore]` attributes are retained — without
   `CADUCEUS_RUN_ISOLATION_TESTS`, `cargo test` skips the live suite.
   The env var is the CI lift mechanism, not an opt-in local gate.
