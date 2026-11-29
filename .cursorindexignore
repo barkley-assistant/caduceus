@@ -1,0 +1,14 @@
+# Same heavy trees as .cursorignore; used by codebase indexing.
+/tmp/
+/target/
+/.venv/
+/__pycache__/
+**/__pycache__/
+/.pytest_cache/
+/.codegraph/
+/state/
+/runs/
+/openspec/
+/planning/
+/.hermes/
+node_modules/

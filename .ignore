@@ -1,0 +1,13 @@
+# Native ripgrep ignore (honored when Cursor's rg is not run with --no-ignore).
+/tmp/
+/target/
+/.venv/
+/__pycache__/
+**/__pycache__/
+/.pytest_cache/
+/.codegraph/
+/state/
+/runs/
+/openspec/
+/planning/
+/.hermes/

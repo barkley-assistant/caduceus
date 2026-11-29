@@ -1,0 +1,14 @@
+# Heavy / generated trees — keep Cursor rg, indexing, and @-search off them.
+/tmp/
+/target/
+/.venv/
+/__pycache__/
+**/__pycache__/
+/.pytest_cache/
+/.codegraph/
+/state/
+/runs/
+/openspec/
+/planning/
+/.hermes/
+node_modules/
