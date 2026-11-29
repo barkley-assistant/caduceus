@@ -6,6 +6,48 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-29
+
+First published GitHub release. Version 1.0.0 was finalized in-tree on
+2026-08-08 but never tagged or published; this cut is the first
+artifact operators can download.
+
+### Breaking
+
+- **Investigation removed.** The `autofix-investigate` trigger label,
+  the `ticket_label_investigation` config key, the investigation worker
+  prompt, and the investigation finalization route are gone. A config
+  that still carries `ticket_label_investigation` fails load (`unknown
+  field`). On first store open, startup reconcile terminates and
+  archives non-terminal investigation rows (queued / in_progress /
+  awaiting_review → `skipped` + `investigation_archived`). See
+  [docs/migration.md](docs/migration.md).
+- **SQLite schema 10.** Stores written by this release (including the
+  Auto Review CI-rejection table) will not open on an older binary.
+- **Host networking removed from the OCI sandbox.** `sandbox.network`
+  accepts `none` (default, loopback only) or `unrestricted` (the
+  engine's isolated bridge). Host networking (`--network host`) is
+  structurally unrepresentable. Migration: use `none` unless you
+  explicitly need bridge networking; do not expect host-network
+  semantics from `unrestricted`.
+- **Bare `caduceus` prints help and does not tick.** A no-argument
+  invocation used to rewrite to `caduceus run`; it now prints clap
+  help and exits 0. Schedulers must call `caduceus run` explicitly.
+  Closes #415.
+- **`sandbox.reserved_host_disk_mb: 0` now disables the host
+  disk-pressure watchdog** (previously rejected as invalid). Any
+  positive value is the free-space floor in MB (default `2048`); `0`
+  means no sampling and no enforcement. Closes #245.
+
+### Security
+
+- **rustls bumped to 0.23.46** (Dependabot alerts 2–5:
+  GHSA-h2v8-394m-p7vv, GHSA-w44r-93j7-qv28, GHSA-c8m5-c952-6cm4,
+  GHSA-vp88-798v-h67f). Lockfile-only transitive bump via reqwest's
+  `rustls-tls` feature; Caduceus APIs unchanged.
+- **rustls 0.23.45** (earlier in this cycle) addressed the TLS 1.3
+  record-alignment advisory for the 0.23.13–0.23.44 range.
+
 ### Added
 
 - **Auto Review CI gate (default on).** New
@@ -49,18 +91,6 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
 
 ### Security
 
-- **rustls bumped to 0.23.45 for TLS 1.3 record-alignment advisory.**
-  Cargo.lock pinned rustls 0.23.42, which is inside the affected range
-  (0.23.13–0.23.44): rustls accepted TLS 1.3 handshake messages sent at
-  the wrong encryption level when they followed a key-changing message
-  in the same record, so a peer could send handshake messages that
-  should be encrypted in plaintext without rustls rejecting the
-  connection. The handshake transcript remains authenticated, so a
-  network-position attacker cannot alter or complete a handshake. The
-  bump is a lockfile-only update of a transitive dependency (pulled in
-  via reqwest's `rustls-tls` feature); Caduceus APIs, behaviour, and
-  MSRV are unchanged.
-
 - **Fork trust posture documented.** Fork review executes
   attacker-controlled content (fork head SHA, diff, repo metadata);
   the containment, credential-path analysis, and the operator opt-in
@@ -86,13 +116,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
   and the stale "Phase 1 / Phase 2" framing, and now documents fork
   review via `auto_review.fork_policy.allow_fork_prs` as the shipped
   feature it is (previously described as having "no config knob").
-- **Bare `caduceus` now prints help instead of running a tick.** A no-argument
-  invocation used to be rewritten to `caduceus run` and execute a full daemon
-  tick; it now prints the clap help to stdout and exits 0, matching the
-  wrapper's bare-invocation behaviour (#411). The cron pulse wrapper and every
-  documented crontab invoke `caduceus run` explicitly and are unaffected; if
-  your own scheduler calls a bare `caduceus`, add the `run` argument. All other
-  subcommands, flags, and exit codes are unchanged. Closes #415.
+- **Bare `caduceus` help behaviour** (see Breaking above). Closes #415.
 - **Bare `hermes caduceus` shows help.** Invoking `hermes caduceus` with no
   subcommand now prints the full help to stdout and exits 0 (git-style)
   instead of failing with an argparse "the following arguments are required"
@@ -116,18 +140,6 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
   `git_author_email` now resolve per field through explicit config, host git
   config, and the `Caduceus Daemon <caduceus@daemon.local>` fallback. Closes
   #210.
-
-### Breaking
-
-- **Host networking removed from the OCI sandbox.** `sandbox.network`
-  accepts `none` (default, loopback only) or `unrestricted` (the engine's
-  isolated bridge). Host networking (`--network host`) is structurally
-  unrepresentable. Migration: use `none` unless you explicitly need bridge
-  networking; do not expect host-network semantics from `unrestricted`.
-- **`sandbox.reserved_host_disk_mb: 0` now disables the host disk-pressure
-  watchdog** (previously rejected as invalid). Any positive value is the
-  free-space floor in MB (default `2048`); `0` means no sampling and no
-  enforcement. Closes #245.
 
 ### Added
 
@@ -714,6 +726,8 @@ authentication, JSON state, dry runs, investigation tickets, and Hermes Agent.
 
 - Did not publish a security contact or disclosure policy.
 
-[Unreleased]: https://github.com/barkley-assistant/caduceus/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/barkley-assistant/caduceus/releases/tag/v1.0.0
-[0.1.0]: https://github.com/barkley-assistant/caduceus/releases/tag/v0.1.0
+[Unreleased]: https://github.com/barkley-assistant/caduceus/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/barkley-assistant/caduceus/releases/tag/v2.0.0
+<!-- 1.0.0 was finalized in-tree on 2026-08-08 and never published as a Git tag. -->
+[1.0.0]: https://github.com/barkley-assistant/caduceus/blob/main/CHANGELOG.md#100---2026-08-08
+[0.1.0]: https://github.com/barkley-assistant/caduceus/blob/main/CHANGELOG.md#010---2026-07-15
