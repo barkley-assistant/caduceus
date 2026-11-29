@@ -56,6 +56,16 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y uidmap dbus-user-session slirp4netns fuse-overlayfs
+          # Ubuntu 24.04+ defaults apparmor_restrict_unprivileged_userns=1,
+          # which makes RootlessKit fail with
+          # "fork/exec /proc/self/exe: permission denied". Relax it
+          # before any rootless dockerd start (sysctl is the documented
+          # CI workaround; the AppArmor profile alone still needs a
+          # restart that races the install script).
+          if [ -w /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] \
+              || [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          fi
           # User runtime dir for the rootless socket (needed before
           # setuptool / install script start dockerd).
           export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -80,8 +90,11 @@ jobs:
           export PATH="$HOME/bin:$PATH"
           # Install/start the per-user dockerd when the setup tool is
           # present (apt path). -f skips "already installed" and
-          # ignores a coexisting rootful daemon.
-          if command -v dockerd-rootless-setuptool.sh >/dev/null 2>&1; then
+          # ignores a coexisting rootful daemon. The rootless install
+          # script already runs setuptool; only invoke it again when
+          # apt provided the extras without starting the daemon.
+          if command -v dockerd-rootless-setuptool.sh >/dev/null 2>&1 \
+              && [ ! -S "${XDG_RUNTIME_DIR}/docker.sock" ]; then
             dockerd-rootless-setuptool.sh install -f
             systemctl --user start docker || true
           fi
