@@ -1,0 +1,215 @@
+# Reusable live OCI certification (issue #252).
+#
+# One job per engine so rootful Docker's local registry on :5000 and
+# its dockerd never collide with the rootless or Podman legs. Callers:
+# - oci-live-nightly.yml (rootless + podman; schedule + workflow_dispatch)
+# - release.yml (all three; tag push)
+#
+# The PR merge gate in ci.yml keeps its own inlined rootful job so the
+# required-check name `ci / oci-live-certification` stays stable.
+name: oci-certify
+
+on:
+  workflow_call:
+    inputs:
+      engine:
+        description: "rootful | rootless | podman"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  certify:
+    name: certify-${{ inputs.engine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+
+      - name: Cache cargo registry and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          # Per-engine keys so parallel release jobs do not thrash
+          # each other's target/ caches.
+          key: oci-certify-${{ inputs.engine }}
+
+      - name: Configure git identity for tests
+        run: |
+          set -euo pipefail
+          git config --global user.email "ci@caduceus.local"
+          git config --global user.name "caduceus-ci"
+
+      - name: Install and start rootless Docker
+        if: inputs.engine == 'rootless'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y uidmap dbus-user-session slirp4netns fuse-overlayfs
+          # Ubuntu 24.04+ defaults apparmor_restrict_unprivileged_userns=1,
+          # which makes RootlessKit fail with
+          # "fork/exec /proc/self/exe: permission denied". Relax it
+          # before any rootless dockerd start (sysctl is the documented
+          # CI workaround; the AppArmor profile alone still needs a
+          # restart that races the install script).
+          if [ -w /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] \
+              || [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          fi
+          # User runtime dir for the rootless socket (needed before
+          # setuptool / install script start dockerd).
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+          if [ ! -d "$XDG_RUNTIME_DIR" ]; then
+            sudo mkdir -p "$XDG_RUNTIME_DIR"
+            sudo chown "$(id -u):$(id -g)" "$XDG_RUNTIME_DIR"
+            sudo chmod 700 "$XDG_RUNTIME_DIR"
+          fi
+          # Prefer apt from the runner's existing Docker repo. Do NOT
+          # trust `apt-cache show` alone — it can report a referred
+          # package with no install candidate. FORCE_ROOTLESS_INSTALL
+          # must be in the `sh` environment (not only on the curl
+          # side of a pipe) or the installer aborts when rootful
+          # Docker is already present.
+          if ! sudo DEBIAN_FRONTEND=noninteractive \
+              apt-get install -y docker-ce-rootless-extras; then
+            echo "docker-ce-rootless-extras not installable; falling back to rootless install script"
+            export FORCE_ROOTLESS_INSTALL=1
+            curl --proto '=https' --tlsv1.2 -sSf https://get.docker.com/rootless \
+              | FORCE_ROOTLESS_INSTALL=1 sh
+          fi
+          export PATH="$HOME/bin:$PATH"
+          # Install/start the per-user dockerd when the setup tool is
+          # present (apt path). -f skips "already installed" and
+          # ignores a coexisting rootful daemon. The rootless install
+          # script already runs setuptool; only invoke it again when
+          # apt provided the extras without starting the daemon.
+          if command -v dockerd-rootless-setuptool.sh >/dev/null 2>&1 \
+              && [ ! -S "${XDG_RUNTIME_DIR}/docker.sock" ]; then
+            dockerd-rootless-setuptool.sh install -f
+            systemctl --user start docker || true
+          fi
+          export DOCKER_HOST="unix://${XDG_RUNTIME_DIR}/docker.sock"
+          # Give dockerd a moment; fail with diagnostics if the
+          # socket never comes up.
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+            if docker info >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          if ! docker info; then
+            echo "::error::rootless docker info failed"
+            ls -la "$XDG_RUNTIME_DIR" || true
+            ls -la "$HOME/bin" || true
+            systemctl --user status docker || true
+            journalctl --user -u docker --no-pager -n 80 || true
+            exit 1
+          fi
+          {
+            echo "DOCKER_HOST=$DOCKER_HOST"
+            echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
+            echo "PATH=$PATH"
+          } >> "$GITHUB_ENV"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Install Podman
+        if: inputs.engine == 'podman'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y podman
+          podman info
+
+      - name: Build reference image and pin digests (Docker)
+        if: inputs.engine == 'rootful' || inputs.engine == 'rootless'
+        run: |
+          set -euo pipefail
+          docker build --pull \
+            -f plugin-assets/worker-reference-image/Containerfile \
+            -t caduceus-worker-reference:ci \
+            plugin-assets/worker-reference-image
+          docker run -d -p 127.0.0.1:5000:5000 --name ci-registry registry:2
+          docker tag caduceus-worker-reference:ci \
+            127.0.0.1:5000/caduceus-worker-reference:ci
+          docker push 127.0.0.1:5000/caduceus-worker-reference:ci
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' \
+            127.0.0.1:5000/caduceus-worker-reference:ci)"
+          docker pull alpine:3.20
+          neutrality="$(docker inspect --format '{{index .RepoDigests 0}}' alpine:3.20)"
+          echo "CADUCEUS_LIVE_TEST_IMAGE=$digest" >> "$GITHUB_ENV"
+          echo "CADUCEUS_LIVE_NEUTRALITY_IMAGE=$neutrality" >> "$GITHUB_ENV"
+
+      - name: Pin digests (Podman Tier-2)
+        if: inputs.engine == 'podman'
+        run: |
+          set -euo pipefail
+          # Tier-2 uses a small unrelated image (busybox) as the
+          # primary test image; alpine remains the neutrality image.
+          podman pull busybox:1.36.1
+          digest="$(podman inspect --format '{{index .RepoDigests 0}}' \
+            busybox:1.36.1)"
+          podman pull alpine:3.20
+          neutrality="$(podman inspect --format '{{index .RepoDigests 0}}' \
+            alpine:3.20)"
+          echo "CADUCEUS_LIVE_TEST_IMAGE=$digest" >> "$GITHUB_ENV"
+          echo "CADUCEUS_LIVE_NEUTRALITY_IMAGE=$neutrality" >> "$GITHUB_ENV"
+          echo "CADUCEUS_LIVE_TEST_ENGINE=podman" >> "$GITHUB_ENV"
+
+      - name: Run live certification suite (Docker full)
+        if: inputs.engine == 'rootful' || inputs.engine == 'rootless'
+        timeout-minutes: 20
+        env:
+          CADUCEUS_RUN_ISOLATION_TESTS: "1"
+        run: |
+          set -euo pipefail
+          # Rootless dockerd is materially slower under parallel creates;
+          # serialize that leg so the suite measures the sandbox contract
+          # instead of CLI contention. Rootful stays parallel.
+          threads_flag=()
+          if [ "${{ inputs.engine }}" = "rootless" ]; then
+            threads_flag=(--test-threads 1)
+          fi
+          cargo nextest run --locked --all-targets --run-ignored all \
+            --profile ci --no-fail-fast \
+            "${threads_flag[@]}" \
+            -E 'binary(oci_isolation_live_test) or binary(oci_env_live_test) or binary(certification_mapping_test)'
+
+      - name: Run live certification suite (Podman Tier-2)
+        if: inputs.engine == 'podman'
+        timeout-minutes: 20
+        env:
+          CADUCEUS_RUN_ISOLATION_TESTS: "1"
+        run: |
+          set -euo pipefail
+          # Tier-2 compatibility gate: core sandbox contract only
+          # (ro rootfs, cap-drop, no-new-privileges, mounts + .git
+          # shadow + writable-surface enumeration, keep-id identity,
+          # network none + unrestricted-not-host, lifecycle
+          # timeout/cancellation cleanup, unreachability, image
+          # neutrality). Deliberately NOT a mirror of every Docker
+          # hostile case (issue #252 non-goal).
+          cargo nextest run --locked --all-targets --run-ignored all \
+            --profile ci \
+            -E 'binary(oci_isolation_live_test) and (test(git_shadow_read_sees_only_shadow) or test(git_shadow_write_rejected) or test(git_shadow_dir_variant_is_empty_and_read_only) or test(oci_mount_enumeration_two_writable_surfaces) or test(workspace_writable_rootfs_readonly_output_writes_live) or test(capabilities_absent_no_new_privileges_live) or test(podman_keep_id_identity_canary) or test(rootful_docker_identity_canary) or test(timeout_cleans_container_live) or test(cancellation_cleans_container_live) or test(network_none_unreachable_live) or test(unrestricted_not_host_live) or test(image_neutrality_custom_unrelated_image_live) or test(host_sentinel_unreachable_live) or test(daemon_state_and_other_repos_unreachable_live) or test(runtime_socket_and_device_absent_live)) or binary(oci_env_live_test) or binary(certification_mapping_test)'
+
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oci-certify-${{ inputs.engine }}-diagnostics
+          path: |
+            target/nextest/ci/junit.xml
+            **/engine.log
+            **/oci-runs/**/*.log
+          if-no-files-found: ignore
+          retention-days: 14
