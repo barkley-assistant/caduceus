@@ -105,19 +105,25 @@ fn init_clone(bare: &Path, clone: &Path) {
             .output()
             .expect("git clone");
         if out.status.success() {
-            let _ = Command::new("git")
-                .args(["config", "user.email", "seed@example.com"])
-                .current_dir(clone)
-                .output();
+            // Local identity: the release job has no ambient
+            // user.name, and a failed seed commit used to be
+            // swallowed, so `fetch origin/main` later died with
+            // "couldn't find remote ref main".
+            sh(clone, "git", &["config", "user.email", "seed@example.com"]);
+            sh(clone, "git", &["config", "user.name", "Seed"]);
             fs::write(clone.join("README.md"), "base\n").expect("write");
-            for args in [
-                vec!["add", "."],
-                vec!["-c", "commit.gpgsign=false", "commit", "-m", "init"],
-                vec!["checkout", "-q", "-b", "main"],
-                vec!["push", "-u", "origin", "main"],
-            ] {
-                let _ = Command::new("git").args(&args).current_dir(clone).output();
+            sh(clone, "git", &["add", "."]);
+            sh(
+                clone,
+                "git",
+                &["-c", "commit.gpgsign=false", "commit", "-m", "init"],
+            );
+            // Clone of an empty repo may already be on `main`.
+            let branch = sh(clone, "git", &["branch", "--show-current"]);
+            if branch != "main" {
+                sh(clone, "git", &["checkout", "-q", "-B", "main"]);
             }
+            sh(clone, "git", &["push", "-u", "origin", "main"]);
             return;
         }
         last_err = format!(
