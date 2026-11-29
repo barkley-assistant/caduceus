@@ -17,7 +17,10 @@ on:
       - "v[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
-  contents: read
+  # contents: write is required to append the image digest to the
+  # GitHub release notes. contents: read gets a 403 from
+  # `gh release edit` after release.yml has already published.
+  contents: write
   packages: write
 
 jobs:
