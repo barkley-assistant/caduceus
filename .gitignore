@@ -46,6 +46,10 @@ config.local.*
 /state/
 /runs/
 
+# Integration-test scratch trees (thousands of dirs). Cursor's file walks
+# and `git status -uall` thrash the machine if this is left unignored.
+/tmp/
+
 # Operator-generated prompt documents; not part of the daemon.
 # Rooted for the same reason as the runtime artefacts above.
 prompts/
