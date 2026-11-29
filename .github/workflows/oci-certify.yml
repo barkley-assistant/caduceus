@@ -172,8 +172,16 @@ jobs:
           CADUCEUS_RUN_ISOLATION_TESTS: "1"
         run: |
           set -euo pipefail
+          # Rootless dockerd is materially slower under parallel creates;
+          # serialize that leg so the suite measures the sandbox contract
+          # instead of CLI contention. Rootful stays parallel.
+          threads_flag=()
+          if [ "${{ inputs.engine }}" = "rootless" ]; then
+            threads_flag=(--test-threads 1)
+          fi
           cargo nextest run --locked --all-targets --run-ignored all \
-            --profile ci \
+            --profile ci --no-fail-fast \
+            "${threads_flag[@]}" \
             -E 'binary(oci_isolation_live_test) or binary(oci_env_live_test) or binary(certification_mapping_test)'
 
       - name: Run live certification suite (Podman Tier-2)

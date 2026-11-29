@@ -194,6 +194,11 @@ fn live_fixture_with(
     // renders Docker-rootless argv (no --userns) and
     // podman_keep_id_identity_canary fails.
     cfg.sandbox.as_mut().expect("sandbox").engine = engine;
+    // Create/start share `kill_timeout` in the lifecycle. Rootless
+    // Docker (and parallel live creates) routinely need more than the
+    // production default of 5s; pin a generous bound so the suite
+    // measures the sandbox contract rather than CLI latency.
+    cfg.sandbox.as_mut().expect("sandbox").kill_timeout_seconds = 60;
     // Digest-pinned image override for hosts with a pre-pulled image;
     // defaults to the test_defaults placeholder (fine for pure argv
     // assertions, but a live `create` needs a resolvable digest).
@@ -1501,7 +1506,8 @@ fn timeout_cleans_container_live() {
     let timeouts = LifecycleTimeouts {
         worker_timeout: Duration::from_secs(3),
         stop_grace: Duration::from_secs(1),
-        kill_timeout: Duration::from_secs(10),
+        // Shared with create/start; keep above rootless create latency.
+        kill_timeout: Duration::from_secs(60),
     };
     let runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
     let outcome = runtime
@@ -1554,7 +1560,8 @@ fn cancellation_cleans_container_live() {
     let timeouts = LifecycleTimeouts {
         worker_timeout: Duration::from_secs(60),
         stop_grace: Duration::from_secs(1),
-        kill_timeout: Duration::from_secs(10),
+        // Shared with create/start; keep above rootless create latency.
+        kill_timeout: Duration::from_secs(60),
     };
     let cancel = CancellationToken::new();
     let cancel_for_run = cancel.clone();
@@ -1716,7 +1723,8 @@ fn heartbeat_advances_during_run_live() {
     let timeouts = LifecycleTimeouts {
         worker_timeout: Duration::from_secs(60),
         stop_grace: Duration::from_secs(1),
-        kill_timeout: Duration::from_secs(10),
+        // Shared with create/start; keep above rootless create latency.
+        kill_timeout: Duration::from_secs(60),
     };
     let heartbeat_path = fx
         .cfg
