@@ -55,43 +55,53 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y uidmap dbus-user-session slirp4netns
-          # Prefer the runner image's existing Docker apt repo
-          # (docker-ce is preinstalled). Do NOT put FORCE_ROOTLESS_INSTALL
-          # only on the curl side of a pipe — that never reaches `sh`,
-          # which is how the previous install aborted.
-          if apt-cache show docker-ce-rootless-extras >/dev/null 2>&1; then
-            sudo apt-get install -y docker-ce-rootless-extras
-          else
-            echo "docker-ce-rootless-extras not in apt; falling back to rootless install script"
-            export FORCE_ROOTLESS_INSTALL=1
-            curl --proto '=https' --tlsv1.2 -sSf https://get.docker.com/rootless \
-              | FORCE_ROOTLESS_INSTALL=1 sh
-          fi
-          # User runtime dir for the rootless socket.
+          sudo apt-get install -y uidmap dbus-user-session slirp4netns fuse-overlayfs
+          # User runtime dir for the rootless socket (needed before
+          # setuptool / install script start dockerd).
           export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
           if [ ! -d "$XDG_RUNTIME_DIR" ]; then
             sudo mkdir -p "$XDG_RUNTIME_DIR"
             sudo chown "$(id -u):$(id -g)" "$XDG_RUNTIME_DIR"
             sudo chmod 700 "$XDG_RUNTIME_DIR"
           fi
+          # Prefer apt from the runner's existing Docker repo. Do NOT
+          # trust `apt-cache show` alone — it can report a referred
+          # package with no install candidate. FORCE_ROOTLESS_INSTALL
+          # must be in the `sh` environment (not only on the curl
+          # side of a pipe) or the installer aborts when rootful
+          # Docker is already present.
+          if ! sudo DEBIAN_FRONTEND=noninteractive \
+              apt-get install -y docker-ce-rootless-extras; then
+            echo "docker-ce-rootless-extras not installable; falling back to rootless install script"
+            export FORCE_ROOTLESS_INSTALL=1
+            curl --proto '=https' --tlsv1.2 -sSf https://get.docker.com/rootless \
+              | FORCE_ROOTLESS_INSTALL=1 sh
+          fi
+          export PATH="$HOME/bin:$PATH"
           # Install/start the per-user dockerd when the setup tool is
           # present (apt path). -f skips "already installed" and
           # ignores a coexisting rootful daemon.
           if command -v dockerd-rootless-setuptool.sh >/dev/null 2>&1; then
             dockerd-rootless-setuptool.sh install -f
+            systemctl --user start docker || true
           fi
-          export PATH="$HOME/bin:$PATH"
           export DOCKER_HOST="unix://${XDG_RUNTIME_DIR}/docker.sock"
           # Give dockerd a moment; fail with diagnostics if the
           # socket never comes up.
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
             if docker info >/dev/null 2>&1; then
               break
             fi
             sleep 1
           done
-          docker info
+          if ! docker info; then
+            echo "::error::rootless docker info failed"
+            ls -la "$XDG_RUNTIME_DIR" || true
+            ls -la "$HOME/bin" || true
+            systemctl --user status docker || true
+            journalctl --user -u docker --no-pager -n 80 || true
+            exit 1
+          fi
           {
             echo "DOCKER_HOST=$DOCKER_HOST"
             echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
