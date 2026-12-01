@@ -141,7 +141,7 @@ fn build_release_binary() -> (PathBuf, String) {
 
     // Ensure the binary is fresh. This is a no-op when already built
     // (e.g. by a prior `hermes caduceus setup` in the same run).
-    run_with_timeout(
+    let (exit_code, stdout, stderr) = run_with_timeout(
         Command::new("cargo")
             .args(["build", "--release", "--locked"])
             .stdout(Stdio::piped())
@@ -149,10 +149,14 @@ fn build_release_binary() -> (PathBuf, String) {
         BUILD_TIMEOUT,
         "cargo build --release --locked",
     );
+    assert!(
+        exit_code == 0,
+        "cargo build --release --locked failed (exit {exit_code}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}"
+    );
 
     assert!(
         bin.is_file(),
-        "release binary must exist at {} after build",
+        "release binary must exist at {} after successful build",
         bin.display()
     );
 
