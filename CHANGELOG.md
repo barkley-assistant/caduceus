@@ -336,7 +336,7 @@ artifact operators can download.
   (`last_reviewed_head_sha` + active-queue check), never a history
   uniqueness constraint. Known follow-up (owned by the Auto Review
   epic): `migrate-state --to-sqlite` does not carry the JSON review
-  sidecar files across a backend switch. Closes #295.
+  sidecar files across a backend switch (shipped in 2.1.0). Closes #295.
 - **Review claim-uniqueness and crash-recovery verification.** New
   integration tests prove the review pipeline's concurrency and
   crash-recovery guarantees: single claim per `ReviewTarget` under
