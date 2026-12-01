@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
   documented bootstrap without `--group test`.
 - **Operator-visible investigation-removal strings** now say `v2.0.0
   (#331)` instead of `N+1`, matching the release notes.
+- **OCI executor fast-path tests inject a missing engine binary** so
+  readiness refuses before any real `docker info` call. Release runners
+  have Docker installed; the previous host-dependent timing bound
+  flaked under parallel `cargo test` load.
 
 ### Added
 
