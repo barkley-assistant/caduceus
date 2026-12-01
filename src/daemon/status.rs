@@ -22,7 +22,7 @@ use super::display::{self, DisplayStyle};
 use crate::infra::error::{CaduceusError, CaduceusResult};
 use crate::readiness::{ReadinessReport, ReadinessVerdict};
 use crate::state::meta::{MetaStore, StateMeta, TickOutcome};
-use crate::state::queue::{Phase, QueueEntry, QueueState, StateStore, TicketType};
+use crate::state::queue::{Phase, QueueState, StateStore};
 use crate::state::review::{parse_review_queue_state, ReviewPhase, REVIEW_QUEUE_FILENAME};
 use crate::worker::supervisor::{read_heartbeat_record, Heartbeat};
 
@@ -268,10 +268,7 @@ pub fn build_report(
     };
 
     // 3. Phase counts (including `Previewed`).
-    let mut phases: BTreeMap<String, u64> = BTreeMap::new();
-    for variant in PHASE_VARIANTS {
-        phases.insert(phase_label(*variant).to_string(), 0);
-    }
+    let mut phases = empty_phases();
     for entry in queue.entries.values() {
         let key = phase_label(entry.phase).to_string();
         *phases.entry(key).or_insert(0) += 1;
@@ -379,6 +376,14 @@ fn phase_label(phase: Phase) -> &'static str {
         Phase::NeedsAttention => "needs_attention",
         Phase::AwaitingReview => "awaiting_review",
     }
+}
+
+fn empty_phases() -> BTreeMap<String, u64> {
+    let mut phases: BTreeMap<String, u64> = BTreeMap::new();
+    for variant in PHASE_VARIANTS {
+        phases.insert(phase_label(*variant).to_string(), 0);
+    }
+    phases
 }
 
 fn empty_review_phases() -> BTreeMap<String, u64> {
@@ -489,10 +494,7 @@ fn tick_in_flight(report: &StatusReport) -> bool {
 }
 
 fn empty_report(state_dir: &Path) -> StatusReport {
-    let mut phases: BTreeMap<String, u64> = BTreeMap::new();
-    for variant in PHASE_VARIANTS {
-        phases.insert(phase_label(*variant).to_string(), 0);
-    }
+    let phases = empty_phases();
     StatusReport {
         version: STATUS_SCHEMA_VERSION.to_string(),
         state_dir: state_dir.to_path_buf(),
@@ -523,13 +525,6 @@ fn empty_report(state_dir: &Path) -> StatusReport {
 /// `next_head_earliest_eligibility` is the earliest
 /// future `next_attempt_at` among all queued entries.
 pub fn compute_next_head(
-    queue: &QueueState,
-    now: DateTime<Utc>,
-) -> (Option<String>, Option<DateTime<Utc>>) {
-    compute_next_head_inner(queue, now)
-}
-
-fn compute_next_head_inner(
     queue: &QueueState,
     now: DateTime<Utc>,
 ) -> (Option<String>, Option<DateTime<Utc>>) {
@@ -1252,10 +1247,7 @@ pub fn build_report_from_state(
     meta: &StateMeta,
     queue: &QueueState,
 ) -> StatusReport {
-    let mut phases: BTreeMap<String, u64> = BTreeMap::new();
-    for variant in PHASE_VARIANTS {
-        phases.insert(phase_label(*variant).to_string(), 0);
-    }
+    let mut phases = empty_phases();
     for entry in queue.entries.values() {
         let key = phase_label(entry.phase).to_string();
         *phases.entry(key).or_insert(0) += 1;
@@ -1285,13 +1277,6 @@ pub fn build_report_from_state(
         pool_state: None,
         doctor: read_doctor_status(state_dir),
     }
-}
-
-/// `true` when the entry is a `Code` ticket, used by the
-/// README golden fixture to align ticket-type columns.
-#[allow(dead_code)]
-pub fn entry_is_code(entry: &QueueEntry) -> bool {
-    entry.ticket_type == TicketType::Code
 }
 
 /// Build a [`LiveWorker`] from a [`Heartbeat`] and the

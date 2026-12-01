@@ -35,7 +35,6 @@
 //! `reset_at` timestamp.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -897,11 +896,4 @@ fn truncate_message(message: &str) -> String {
         end -= 1;
     }
     message[..end].to_string()
-}
-
-/// Convenience used by tests to produce a stable hashmap of
-/// rate-limit timestamps for assertion.
-#[allow(dead_code)]
-pub fn rate_limit_index() -> BTreeMap<&'static str, RateLimitObservation> {
-    BTreeMap::new()
 }

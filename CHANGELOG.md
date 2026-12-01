@@ -47,6 +47,14 @@ artifact operators can download.
   `rustls-tls` feature; Caduceus APIs unchanged.
 - **rustls 0.23.45** (earlier in this cycle) addressed the TLS 1.3
   record-alignment advisory for the 0.23.13–0.23.44 range.
+- **Fork trust posture documented.** Fork review executes
+  attacker-controlled content (fork head SHA, diff, repo metadata);
+  the containment, credential-path analysis, and the operator opt-in
+  contract (including the private-fork case) are documented in
+  `docs/security/fork-trust-posture.md`, with DAR §11.2 updated and a
+  new §11.4 pointer. Corpus fixtures `15-17` certify the fork
+  injection vectors through the existing adversarial-escape harness.
+  Closes #337.
 
 ### Added
 
@@ -88,60 +96,6 @@ artifact operators can download.
   standalone installs; `hermes caduceus setup` = binary build + bridge
   seeding), and the README standalone-install section says the same.
   Closes #417.
-
-### Security
-
-- **Fork trust posture documented.** Fork review executes
-  attacker-controlled content (fork head SHA, diff, repo metadata);
-  the containment, credential-path analysis, and the operator opt-in
-  contract (including the private-fork case) are documented in
-  `docs/security/fork-trust-posture.md`, with DAR §11.2 updated and a
-  new §11.4 pointer. Corpus fixtures `15-17` certify the fork
-  injection vectors through the existing adversarial-escape harness.
-  Closes #337.
-
-### Changed
-
-- **README reframed around the two core jobs; operator prose slashed.**
-  The README now leads with Caduceus's two flows — automated PR review
-  (sticky PASS/FAIL verdicts, `/caduceus review` re-review) and
-  handoff-ticket implementation (`autofix` label → worktree → harness
-  → PR) — instead of framing the project as "labeled issue → PR"
-  with review as an afterthought. The ~400 lines of OCI implementation
-  minutiae (env-file mechanics, identity matrix, watchdog internals,
-  reference-image walkthrough) and the duplicated replacement-install
-  manual were cut; the README now points at the wiki, migration guide,
-  and certification doc instead. The operator-facing auto-review guide
-  (`docs/auto-review.md`) lost its internal "DAR §" cross-references
-  and the stale "Phase 1 / Phase 2" framing, and now documents fork
-  review via `auto_review.fork_policy.allow_fork_prs` as the shipped
-  feature it is (previously described as having "no config knob").
-- **Bare `caduceus` help behaviour** (see Breaking above). Closes #415.
-- **Bare `hermes caduceus` shows help.** Invoking `hermes caduceus` with no
-  subcommand now prints the full help to stdout and exits 0 (git-style)
-  instead of failing with an argparse "the following arguments are required"
-  error on stderr. The usage line shows `COMMAND ...` instead of the cramped
-  `{...}` choice list, the subcommand help strings are tightened to consistent
-  imperative phrasing, and a three-example epilog is added. `--help`, every
-  subcommand, every flag, passthrough forwarding, and all non-zero exit codes
-  are unchanged. Closes #411.
-- **Readable `/caduceus-status` chat output.** The slash command now renders an
-  emoji verdict line (✅ healthy / ℹ️ working / ⚠️ failures / ❌ corrupt state),
-  tick times as local wall clock plus relative age instead of nanosecond ISO
-  strings, decoded tick outcomes (`idle304` → "Idle — GitHub 304, no changes",
-  unknown labels verbatim), a quiet `Queue empty` line or a compact table of
-  the non-zero operational phases, and omits the rate-limit line when it is
-  unknown. `caduceus status --json` and the wrapper CLI are untouched, and
-  `_redact`/`_truncate` plus the binary-missing and non-zero-exit diagnostics
-  are unchanged. A blank line terminates the queue table so GFM renders it as
-  phase rows only instead of absorbing the trailing count, `Next:` and
-  rate-limit lines. Closes #410.
-- **Configurable git author identity.** `git_author_name` and
-  `git_author_email` now resolve per field through explicit config, host git
-  config, and the `Caduceus Daemon <caduceus@daemon.local>` fallback. Closes
-  #210.
-
-### Added
 
 - **`hermes caduceus logs` surfaces the daemon log, run transcripts, and
   the doctor report.** A new wrapper subcommand reads the diagnostic files
@@ -356,6 +310,47 @@ artifact operators can download.
   terminal paths (mutation violation / head-SHA gone / PR gone /
   oversized diff) that survive restart without burning the worker
   retry budget. Closes #314.
+
+### Changed
+
+- **README reframed around the two core jobs; operator prose slashed.**
+  The README now leads with Caduceus's two flows — automated PR review
+  (sticky PASS/FAIL verdicts, `/caduceus review` re-review) and
+  handoff-ticket implementation (`autofix` label → worktree → harness
+  → PR) — instead of framing the project as "labeled issue → PR"
+  with review as an afterthought. The ~400 lines of OCI implementation
+  minutiae (env-file mechanics, identity matrix, watchdog internals,
+  reference-image walkthrough) and the duplicated replacement-install
+  manual were cut; the README now points at the wiki, migration guide,
+  and certification doc instead. The operator-facing auto-review guide
+  (`docs/auto-review.md`) lost its internal "DAR §" cross-references
+  and the stale "Phase 1 / Phase 2" framing, and now documents fork
+  review via `auto_review.fork_policy.allow_fork_prs` as the shipped
+  feature it is (previously described as having "no config knob").
+- **Bare `caduceus` help behaviour** (see Breaking above). Closes #415.
+- **Bare `hermes caduceus` shows help.** Invoking `hermes caduceus` with no
+  subcommand now prints the full help to stdout and exits 0 (git-style)
+  instead of failing with an argparse "the following arguments are required"
+  error on stderr. The usage line shows `COMMAND ...` instead of the cramped
+  `{...}` choice list, the subcommand help strings are tightened to consistent
+  imperative phrasing, and a three-example epilog is added. `--help`, every
+  subcommand, every flag, passthrough forwarding, and all non-zero exit codes
+  are unchanged. Closes #411.
+- **Readable `/caduceus-status` chat output.** The slash command now renders an
+  emoji verdict line (✅ healthy / ℹ️ working / ⚠️ failures / ❌ corrupt state),
+  tick times as local wall clock plus relative age instead of nanosecond ISO
+  strings, decoded tick outcomes (`idle304` → "Idle — GitHub 304, no changes",
+  unknown labels verbatim), a quiet `Queue empty` line or a compact table of
+  the non-zero operational phases, and omits the rate-limit line when it is
+  unknown. `caduceus status --json` and the wrapper CLI are untouched, and
+  `_redact`/`_truncate` plus the binary-missing and non-zero-exit diagnostics
+  are unchanged. A blank line terminates the queue table so GFM renders it as
+  phase rows only instead of absorbing the trailing count, `Next:` and
+  rate-limit lines. Closes #410.
+- **Configurable git author identity.** `git_author_name` and
+  `git_author_email` now resolve per field through explicit config, host git
+  config, and the `Caduceus Daemon <caduceus@daemon.local>` fallback. Closes
+  #210.
 
 ### Fixed
 

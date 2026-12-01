@@ -62,14 +62,6 @@ impl LockGuard {
             armed: true,
         }
     }
-
-    /// Suppress the Drop-side cleanup. Currently unused by
-    /// `create()` (the lock file is removed on every exit), but
-    /// kept for future code paths that may want to keep the file.
-    #[allow(dead_code)]
-    fn disarm(&mut self) {
-        self.armed = false;
-    }
 }
 
 impl Drop for LockGuard {
