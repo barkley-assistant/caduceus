@@ -6,6 +6,42 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-01
+
+### Fixed
+
+- **Doctor OCI identity probe is hermetic.** Doctor suites stub
+  `_probe_oci_engine` and `_binary_on_path` so installed-but-unreachable
+  Docker/Podman engines no longer flip exit code 2 on unrelated checks.
+- **Bridge signal-forward test uses a unique pidfile** under `tmp_path`
+  instead of a shared `/tmp` path that left stale readiness state.
+- **Release canary surfaces cargo build failures** (exit code and stderr)
+  instead of a misleading missing-binary assertion after a failed build.
+- **`uv sync` installs the test group by default** so pytest matches the
+  documented bootstrap without `--group test`.
+- **Operator-visible investigation-removal strings** now say `v2.0.0
+  (#331)` instead of `N+1`, matching the release notes.
+
+### Added
+
+- **`migrate-state --to-sqlite` imports Auto Review sidecars.** The four
+  JSON review files (`review_queue`, `review_state`, `review_history`,
+  `review_ci_rejections`) load into empty SQLite tables with CLI row
+  counts. Non-empty review tables are skipped so leftover JSON cannot
+  overwrite newer SQLite rows. Docs cover the switch and rollback.
+
+### Changed
+
+- **AGENTS.md rewritten** as a minimal contributor guide: `scripts/` is
+  allowed, the autonomous-merge clause is gone, the gate uses nextest,
+  and local-build rules document `TMPDIR` plus `--target-dir <repo>/target
+  -j 6`.
+- **Hygiene:** removed tracked `libcfg_test.rmeta`, dead helpers, status
+  phase-count duplication, and merged duplicated 2.0.0 CHANGELOG
+  Security/Added headings.
+- **Comment vocabulary purge:** DAR / Phase / N+1 / plan-code / issue
+  citations removed from `src/` and `tests/` comments (fixtures untouched).
+
 ## [2.0.0] - 2026-11-29
 
 First published GitHub release. Version 1.0.0 was finalized in-tree on
@@ -721,7 +757,8 @@ authentication, JSON state, dry runs, investigation tickets, and Hermes Agent.
 
 - Did not publish a security contact or disclosure policy.
 
-[Unreleased]: https://github.com/barkley-assistant/caduceus/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/barkley-assistant/caduceus/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/barkley-assistant/caduceus/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/barkley-assistant/caduceus/releases/tag/v2.0.0
 <!-- 1.0.0 was finalized in-tree on 2026-08-08 and never published as a Git tag. -->
 [1.0.0]: https://github.com/barkley-assistant/caduceus/blob/main/CHANGELOG.md#100---2026-08-08

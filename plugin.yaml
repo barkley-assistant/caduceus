@@ -18,7 +18,7 @@
 # tests/fixtures/negative_plugin.yaml locks this rule.
 manifest_version: 1
 name: caduceus
-version: 2.0.0
+version: 2.1.0
 description: >-
   Hermes-managed Unix daemon that auto-reviews pull requests in an OCI
   sandbox and implements labeled handoff tickets via a user-owned AI
