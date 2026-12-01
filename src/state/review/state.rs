@@ -1229,7 +1229,7 @@ fn read_utf8(path: &Path, what: &str) -> CaduceusResult<String> {
     })
 }
 
-fn load_queue_json(path: &Path) -> CaduceusResult<ReviewQueueState> {
+pub(crate) fn load_queue_json(path: &Path) -> CaduceusResult<ReviewQueueState> {
     match fs::read(path) {
         Ok(_) => parse_review_queue_state(&read_utf8(path, "review queue file")?),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(ReviewQueueState::empty()),
@@ -1237,7 +1237,7 @@ fn load_queue_json(path: &Path) -> CaduceusResult<ReviewQueueState> {
     }
 }
 
-fn load_state_map_json(path: &Path) -> CaduceusResult<ReviewStateMap> {
+pub(crate) fn load_state_map_json(path: &Path) -> CaduceusResult<ReviewStateMap> {
     match fs::read(path) {
         Ok(_) => parse_review_state_map(&read_utf8(path, "review state file")?),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(ReviewStateMap::empty()),
@@ -1245,7 +1245,7 @@ fn load_state_map_json(path: &Path) -> CaduceusResult<ReviewStateMap> {
     }
 }
 
-fn load_history_json(path: &Path) -> CaduceusResult<ReviewHistoryFile> {
+pub(crate) fn load_history_json(path: &Path) -> CaduceusResult<ReviewHistoryFile> {
     match fs::read(path) {
         Ok(_) => parse_review_history(&read_utf8(path, "review history file")?),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(ReviewHistoryFile::empty()),
@@ -1253,7 +1253,7 @@ fn load_history_json(path: &Path) -> CaduceusResult<ReviewHistoryFile> {
     }
 }
 
-fn load_ci_rejections_json(path: &Path) -> CaduceusResult<CiRejectionFile> {
+pub(crate) fn load_ci_rejections_json(path: &Path) -> CaduceusResult<CiRejectionFile> {
     match fs::read(path) {
         Ok(_) => parse_review_ci_rejections(&read_utf8(path, "review CI rejections file")?),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(CiRejectionFile::empty()),
@@ -1431,7 +1431,7 @@ fn load_queue_sqlite(
     })
 }
 
-fn persist_queue_sqlite(
+pub(crate) fn persist_queue_sqlite(
     conn: &rusqlite::Connection,
     queue: &ReviewQueueState,
 ) -> CaduceusResult<()> {
@@ -1583,7 +1583,7 @@ fn load_state_map_sqlite(
     })
 }
 
-fn persist_state_map_sqlite(
+pub(crate) fn persist_state_map_sqlite(
     conn: &rusqlite::Connection,
     states: &ReviewStateMap,
 ) -> CaduceusResult<()> {
@@ -1700,7 +1700,7 @@ fn load_history_sqlite(
     })
 }
 
-fn persist_history_sqlite(
+pub(crate) fn persist_history_sqlite(
     conn: &rusqlite::Connection,
     history: &ReviewHistoryFile,
 ) -> CaduceusResult<()> {
@@ -1823,7 +1823,7 @@ fn load_ci_rejected_shas_sqlite(
     Ok(out)
 }
 
-fn persist_ci_rejections_sqlite(
+pub(crate) fn persist_ci_rejections_sqlite(
     conn: &rusqlite::Connection,
     file: &CiRejectionFile,
 ) -> CaduceusResult<()> {

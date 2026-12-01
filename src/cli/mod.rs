@@ -1012,13 +1012,33 @@ fn run_migrate_state_to_sqlite(dry_run: bool) -> CaduceusResult<()> {
         cfg_path.as_deref(),
     )?;
     match &report.outcome {
-        caduceus::migrate_to_sqlite::SqliteMigrationOutcome::Migrated { entries } => {
+        caduceus::migrate_to_sqlite::SqliteMigrationOutcome::Migrated {
+            entries,
+            review,
+            skipped_review_tables,
+        } => {
             println!(
-                "caduceus migrate-state: migrated {entries} entries to SQLite (backend: sqlite)"
+                "caduceus migrate-state: migrated {entries} issue entries and review rows \
+                 (queue={}, state={}, history={}, ci_rejections={}) to SQLite (backend: sqlite)",
+                review.queue, review.state, review.history, review.ci_rejections
             );
+            if !skipped_review_tables.is_empty() {
+                println!(
+                    "caduceus migrate-state: skipped non-empty review tables: {}",
+                    skipped_review_tables.join(", ")
+                );
+            }
         }
-        caduceus::migrate_to_sqlite::SqliteMigrationOutcome::DryRun { would_migrate } => {
-            println!("caduceus migrate-state: dry-run; would migrate {would_migrate} entries (backend would be: sqlite)");
+        caduceus::migrate_to_sqlite::SqliteMigrationOutcome::DryRun {
+            would_migrate,
+            review,
+        } => {
+            println!(
+                "caduceus migrate-state: dry-run; would migrate {would_migrate} issue entries \
+                 and review rows (queue={}, state={}, history={}, ci_rejections={}) \
+                 (backend would be: sqlite)",
+                review.queue, review.state, review.history, review.ci_rejections
+            );
         }
         caduceus::migrate_to_sqlite::SqliteMigrationOutcome::AlreadyCurrent => {
             println!("caduceus migrate-state: already current; backend: json");

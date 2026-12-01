@@ -50,6 +50,11 @@ pub use history::{ReviewHistoryFile, ReviewHistoryRow};
 pub use queue::{
     EnqueueReason, ReviewEnqueueOutcome, ReviewPhase, ReviewQueueEntry, ReviewQueueState,
 };
+pub(crate) use state::{
+    load_ci_rejections_json, load_history_json, load_queue_json, load_state_map_json,
+    persist_ci_rejections_sqlite, persist_history_sqlite, persist_queue_sqlite,
+    persist_state_map_sqlite,
+};
 pub use state::{
     parse_review_ci_rejections, parse_review_history, parse_review_queue_state,
     parse_review_state_map, serialize_review_ci_rejections, serialize_review_history,

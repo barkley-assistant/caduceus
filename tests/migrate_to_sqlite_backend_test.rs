@@ -42,7 +42,7 @@ fn migration_imports_queue_entries_and_metadata_to_sqlite() {
     assert!(
         matches!(
             report.outcome,
-            SqliteMigrationOutcome::Migrated { entries: 2 }
+            SqliteMigrationOutcome::Migrated { entries: 2, .. }
         ),
         "expected Migrated 2 entries, got {report:?}"
     );
