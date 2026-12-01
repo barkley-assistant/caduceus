@@ -9,8 +9,9 @@
 //! older configurations. The tests verify the typed error and
 //! that no subprocess is spawned for config-only errors.
 
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use caduceus::executor::oci::OciExecutor;
 use caduceus::executor::{Executor, ExecutorSpec};
@@ -18,7 +19,7 @@ use caduceus::github::issue::IssueKey;
 use caduceus::infra::config::Config;
 use caduceus::infra::disk::{DiskPressureGuard, DiskSample};
 use caduceus::infra::error::CaduceusError;
-use caduceus::readiness::{assemble_report, CheckId, CheckResult, CheckStatus};
+use caduceus::readiness::{assemble_report, CheckId, CheckResult, CheckStatus, ProbeOptions};
 use tempfile::TempDir;
 
 fn issue_key() -> IssueKey {
@@ -71,23 +72,32 @@ fn test_spec(cfg: &Config) -> ExecutorSpec {
 
 // oci_executor_returns_typed_error
 
-/// `OciExecutor::run` returns a typed `CaduceusError` (not a panic).
-/// Without Docker/Podman in CI, the error is either
-/// `OciEngineUnavailable` or the fail-closed pre-flight refusal
-/// `OciIdentityUnsupported` (mode undetectable without a reachable
-/// engine).
+/// Force the live readiness gate to refuse before any real engine CLI
+/// call. Release runners have Docker installed, so relying on "no
+/// engine on PATH" races with `docker info` latency under parallel
+/// `cargo test` load and flakes the fast-path assertion.
+fn unavailable_engine_options() -> ProbeOptions {
+    ProbeOptions {
+        engine_binary: Some(PathBuf::from("/nonexistent/caduceus-oci-engine")),
+        ..ProbeOptions::default()
+    }
+}
+
+/// `OciExecutor::run` returns a typed `CaduceusError` (not a panic)
+/// when the engine binary is unavailable.
 #[tokio::test]
 async fn oci_executor_returns_typed_error() {
     let (cfg, _tmp) = setup();
-    let executor: Arc<dyn Executor> = Arc::new(OciExecutor::new(
+    let executor: Arc<dyn Executor> = Arc::new(OciExecutor::new_with_readiness_options(
         cfg.clone(),
         Arc::new(DiskPressureGuard::from_config(&cfg)),
+        unavailable_engine_options(),
     ));
     let spec = test_spec(&cfg);
     let err = executor
         .run(&spec)
         .await
-        .expect_err("OciExecutor::run must return an error without Docker");
+        .expect_err("OciExecutor::run must return an error without an engine");
 
     let is_oci_error = matches!(
         &err,
@@ -100,7 +110,7 @@ async fn oci_executor_returns_typed_error() {
     );
     assert!(
         is_oci_error,
-        "expected a typed OCI error without Docker; got: {err:?}"
+        "expected a typed OCI error without an engine; got: {err:?}"
     );
 }
 
@@ -111,16 +121,19 @@ async fn oci_executor_returns_typed_error() {
 #[tokio::test]
 async fn oci_executor_does_not_spawn_process() {
     let (cfg, _tmp) = setup();
-    let executor: Arc<dyn Executor> = Arc::new(OciExecutor::new(
+    let executor: Arc<dyn Executor> = Arc::new(OciExecutor::new_with_readiness_options(
         cfg.clone(),
         Arc::new(DiskPressureGuard::from_config(&cfg)),
+        unavailable_engine_options(),
     ));
     let spec = test_spec(&cfg);
     let started = Instant::now();
     let _ = executor.run(&spec).await;
     let elapsed = started.elapsed();
+    // Bound well below worker/kill timeouts and the 15s engine-probe
+    // ceiling; the injected missing binary must fail in readiness.
     assert!(
-        elapsed.as_secs() < 5,
+        elapsed < Duration::from_secs(2),
         "OciExecutor::run returned in {elapsed:?} — should be fast even on error"
     );
 }
