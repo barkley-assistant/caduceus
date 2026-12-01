@@ -252,9 +252,7 @@ def test_narrow_terminal_guard_skips_wrap() -> None:
     assert len(_visible(lines[0])) > renderer.width  # overflow, never truncation
 
 
-# ---------------------------------------------------------------------------
-# WARN status — the advisory row (issue #414)
-# ---------------------------------------------------------------------------
+# WARN status — the advisory row
 
 
 def test_plain_render_warn() -> None:
@@ -490,9 +488,7 @@ def test_doctor_verbose_in_tty_mode_prints_detail_and_category(
     assert "category:    config-incomplete" in out
 
 
-# ---------------------------------------------------------------------------
-# Chained checks — one unified report (issue #414)
-# ---------------------------------------------------------------------------
+# Chained checks — one unified report
 
 
 def _minutes_ago(minutes: float) -> str:

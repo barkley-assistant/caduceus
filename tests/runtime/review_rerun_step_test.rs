@@ -1,5 +1,5 @@
-//! Trusted-comment re-review listener integration tests (issue #335,
-//! DAR §17): wiremock GitHub + a real local bare remote, mirroring
+//! Trusted-comment re-review listener integration tests:
+//! wiremock GitHub + a real local bare remote, mirroring
 //! `review_discovery_test.rs`'s StepHarness.
 //!
 //! Coverage:
@@ -9,7 +9,7 @@
 //!   and never even fetches the current PR (AC2 security posture).
 //! - Same-SHA re-review after completion appends a SECOND history row
 //!   without migration (AC3).
-//! - Repeated trigger lines in one tick → one enqueue (§3.5 per-tick
+//! - Repeated trigger lines in one tick → one enqueue (per-tick
 //!   dedup).
 //! - Auto-discovery polling never triggers same-SHA re-review; the
 //!   explicit path does (AC2).
@@ -246,8 +246,7 @@ impl StepHarness {
     }
 
     /// A comment row carrying `created_at` (RFC 3339) — required to
-    /// exercise the consumed-trigger watermark (review feedback,
-    /// #335).
+    /// exercise the consumed-trigger watermark (review feedback).
     fn comment_at(author: &str, body: &str, created_at: &str) -> serde_json::Value {
         serde_json::json!({
             "id": 1,
@@ -375,7 +374,7 @@ async fn empty_allowlist_means_no_trusted_triggers() {
 #[tokio::test]
 async fn polling_never_triggers_same_sha_rerun() {
     // Pre-seed a completed review of the tip SHA: Done entry + the
-    // #377 completion-gated `last_reviewed_head_sha` pointer.
+    // Completion-gated `last_reviewed_head_sha` pointer.
     let h = StepHarness::start(&["alice"]).await;
     let store = &h.store;
     assert!(matches!(
@@ -409,7 +408,7 @@ async fn polling_never_triggers_same_sha_rerun() {
 
     // Auto-discovery poll: the identical head SHA is already reviewed
     // → SkipAlreadyComplete, NO re-admission (AC2: polling never
-    // triggers same-SHA re-review; the #377 completion-gated dedup is
+    // triggers same-SHA re-review; the completion-gated dedup is
     // intact).
     let remote_url = h.remote_url();
     let discovery_stats = poll_review_step_for_tests(
@@ -493,7 +492,7 @@ async fn same_sha_rerun_after_completion_adds_history_row() {
 
     // Run 2 completes against the same SHA → a SECOND history row,
     // keyed by its own review_run_id — no migration, no SHA-uniqueness
-    // constraint (DAR §4.3).
+    // constraint.
     let claimed2 = store
         .acquire_next_review("run-2", 4243, now)
         .unwrap()
@@ -512,9 +511,7 @@ async fn same_sha_rerun_after_completion_adds_history_row() {
     assert_eq!(rows[1].review_run_id, "run-2");
 }
 
-// ---------------------------------------------------------------------------
-// Per-tick dedup (§3.5)
-// ---------------------------------------------------------------------------
+// Per-tick dedup
 
 #[tokio::test]
 async fn repeated_trigger_same_tick_enqueues_once() {
@@ -539,8 +536,8 @@ async fn repeated_trigger_same_tick_enqueues_once() {
 
 #[tokio::test]
 async fn case_insensitive_trigger_matches() {
-    // Operators type commands casually; the matcher folds case (DAR
-    // §17 decision).
+    // Operators type commands casually; the matcher folds case (
+    // decision).
     let h = StepHarness::start(&["alice"]).await;
     h.mount_prs(vec![h.pr_row(&h.tip_sha)]).await;
     h.mount_pr_fetch(h.pr_row(&h.tip_sha)).await;
@@ -574,9 +571,7 @@ async fn no_trigger_comment_means_no_enqueue() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Persisted trigger dedup (review feedback, #335 — MUST FIX 1)
-// ---------------------------------------------------------------------------
+// Persisted trigger dedup (review feedback, — MUST FIX 1)
 
 /// The past timestamp used for "already-consumed" trigger comments.
 const TRIGGER_CREATED_AT_PAST: &str = "2026-09-05T12:00:00Z";
@@ -686,11 +681,9 @@ async fn consumed_trigger_does_not_shadow_untrusted_fresh_comment() {
     assert_eq!(stats.trigger_matched, 1);
 }
 
-// ---------------------------------------------------------------------------
-// Explicit re-enqueue while InProgress (review feedback, #335 — MUST
+// Explicit re-enqueue while InProgress (review feedback, — MUST
 // FIX 2): no replacement, no claim orphan, next-tick enqueue after
 // completion.
-// ---------------------------------------------------------------------------
 
 #[tokio::test]
 async fn trigger_while_in_progress_skips_then_fires_after_completion() {

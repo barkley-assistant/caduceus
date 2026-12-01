@@ -329,7 +329,7 @@ exit 0
 }
 
 // 9.5 — Worker stdout (fd 1) is captured into the transcript alongside
-// stderr (regression for #126: stdout was previously sent to /dev/null)
+// stderr (regression: stdout was previously sent to /dev/null)
 
 #[test]
 fn test_transcript_captures_worker_stdout() {

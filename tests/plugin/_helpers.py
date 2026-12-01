@@ -6,7 +6,10 @@ import os
 import subprocess
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Union
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def _read_plugin_yaml(installed: Path) -> Dict[str, Any]:
@@ -161,3 +164,20 @@ def _stub_cron_runtime(adapter: Any, registry: Dict[str, Dict[str, Any]]) -> Lis
     _runtime._subprocess_run = _fake_subprocess_run(registry, next_id, seen_actions)
     _runtime._HERMES_PATH = "/usr/bin/hermes"
     return seen_actions
+
+
+def _stub_oci_identity_not_applicable(
+    adapter: Any, monkeypatch: "pytest.MonkeyPatch"
+) -> None:
+    """Make the OCI identity doctor check hermetic and not-applicable.
+
+    Doctor suites that do not exercise the identity probe must not depend on
+    the host's Docker/Podman binaries or whether those engines answer. A
+    missing binary on PATH is the trusted-host / not-applicable outcome.
+    """
+
+    def _missing_probe(binary: str, args: list[str]) -> Any:
+        raise FileNotFoundError(binary)
+
+    monkeypatch.setattr(adapter, "_probe_oci_engine", _missing_probe)
+    monkeypatch.setattr(adapter, "_binary_on_path", lambda _name: False)

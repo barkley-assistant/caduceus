@@ -1,7 +1,7 @@
-//! Per-PR fork quarantine clones (issue #337, Phase 2).
+//! Per-PR fork quarantine clones.
 //!
-//! Fork PR review needs the fork's head SHA, but the Phase-1
-//! single-origin mirror must NEVER carry a second remote (DAR §11.2
+//! Fork PR review needs the fork's head SHA, but the
+//! single-origin mirror must NEVER carry a second remote (
 //! — `src/repo/mirror.rs` is the single-origin primitive). This
 //! module owns the quarantine story: a per-PR EPHEMERAL bare clone
 //! under `<state_dir>/fork-quarantine/<owner>/<repo>/<pr>@<head_sha>/`,

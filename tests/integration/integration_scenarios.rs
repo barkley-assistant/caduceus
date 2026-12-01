@@ -37,7 +37,7 @@
 //! we make, and (c) the orchestrator's `cargo test` invocation
 //! already builds the debug binary in the same target dir.
 //!
-//! ## AC-11: no worker bypass
+//! ## no worker bypass
 //!
 //! Every scenario spawns the daemon with `worker_command`
 //! pointing at a real POSIX shell script written to the state
@@ -1022,7 +1022,7 @@ async fn test_scenario_10_schema_v7_idempotent() {
 
 #[allow(dead_code)]
 fn _ac11_no_worker_bypass() {
-    // The actual grep lives in the AC-11 acceptance check at
+    // The actual grep lives in the acceptance check at
     // the bottom of the file (a const-string assertion so the
     // grep also catches in-source references). The harness
     // The harness uses real `worker_command` invocations in
@@ -1031,11 +1031,9 @@ fn _ac11_no_worker_bypass() {
     const _BANNED: &str = "see ac11_no_worker_bypass_tokens_in_source";
 }
 
-// ---------------------------------------------------------------------------
-// Runtime guard for AC-11: scan this file's source for banned
+// Runtime guard for scan this file's source for banned
 // token combinations. The guard runs once per test binary and
 // panics if any banned combination is found.
-// ---------------------------------------------------------------------------
 
 #[test]
 fn ac11_no_worker_bypass_tokens_in_source() {

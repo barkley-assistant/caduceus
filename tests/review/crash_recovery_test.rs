@@ -1,10 +1,9 @@
-//! AC2 + AC3 — restart mid-run / mid-publish recovery (issue #314,
-//! DAR §14, §15).
+//! AC2 + AC3 — restart mid-run / mid-publish recovery.
 //!
 //! AC2 (container kill): a SIGKILL'd in-flight review run leaves a
 //! review claim file + an `InProgress` entry. Tick step 3.1
 //! (`oci_lifecycle::reconcile_installation`) + step 3.2
-//! (`reap_stale_claims` + `reap_stale_review_claims`, issue #371) are
+//! (`reap_stale_claims` + `reap_stale_review_claims`) are
 //! supposed to clear the orphan and return the entry to `Queued` so
 //! the next tick re-claims it (`src/daemon/tick/mod.rs:376`, `:392`).
 //! This test drives the SAME functions the tick calls — no stub of
@@ -19,14 +18,14 @@
 //! claims after restart") is proven by asserting the reaper clears the
 //! orphan review claim. On main @ 472a88f the issue reaper only walked
 //! the ISSUE claims dir and this test FAILED — that failure was the
-//! Honesty-Clause evidence that drove issue #371; the fix is the
+//! Honesty-Clause evidence that drove; the fix is the
 //! sibling `reap_stale_review_claims` pass, and the test PASSES with
 //! it.
 //!
 //! AC3 (restart mid-publish): a crash after the sticky comment is
 //! posted but before `finalize_published` persists `Published` leaves
 //! the row at `Publishing`. Re-entry adopts the existing comment by
-//! marker (byte-identical idempotency, §9.2) — no duplicate comment —
+//! marker (byte-identical idempotency) — no duplicate comment —
 //! and reaches `Published`.
 
 use caduceus::config::{Config, PublicationMode};
@@ -123,7 +122,7 @@ fn mock_client(gh: &MockGitHub, dir: &std::path::Path) -> (Client, Config) {
 /// (`src/state/queue/reaper.rs:59-64` reads `state_dir/claims/` only),
 /// so the orphan claim survived and the `InProgress` entry was never
 /// re-claimable. The failure was the Honesty-Clause evidence; the fix
-/// is the sibling `reap_stale_review_claims` pass (issue #371), which
+/// is the sibling `reap_stale_review_claims` pass, which
 /// this test drives in the same order the tick does.
 #[tokio::test]
 async fn container_kill_then_restart_reaps_orphan_claim() {
@@ -238,8 +237,8 @@ async fn restart_mid_publish_emits_no_duplicate_comment_and_reaches_published() 
         vec![serde_json::json!([serde_json::json!({
             "id": 99,
             // The marker scan matches the UNTAGGED legacy prefix in the
-            // list body (the search is generation-aware from #394 Task
-            // 3; pre-#394 comments parse as gen 0). The GET below
+            // list body (the search is generation-aware Task
+            // 3; earlier comments parse as gen 0). The GET below
             // returns the freshly-rendered body — the byte-identical
             // compare target.
             "body": format!("an older review body\n{REVIEW_MARKER}"),

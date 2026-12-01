@@ -4,7 +4,6 @@
 //! `worker_parallelism` queue entries concurrently via a
 //! `tokio::task::JoinSet` loop, while preserving the per-repo
 //! exclusion and per-admission lifetime semantics introduced by
-//! issue #91 / PR #104.
 //!
 //! The full `tick()` body would exercise many other concerns
 //! (cadence gate, circuit breaker, GitHub client). This file
@@ -243,7 +242,7 @@ async fn joinset_dispatch_never_exceeds_cap_under_backpressure() {
 
 #[tokio::test]
 async fn admission_drop_releases_permit_for_next_dispatch() {
-    // Regression for the #91 / PR #104 contract: each spawned
+    // Regression for the / contract: each spawned
     // task owns its own `Admission` and the permit must release
     // on task drop so the dispatch loop can admit the next entry
     // without ever exceeding the cap.

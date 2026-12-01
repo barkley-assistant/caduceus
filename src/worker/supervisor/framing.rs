@@ -186,7 +186,7 @@ pub fn decode_frame(buf: &[u8]) -> CaduceusResult<(ControlFrame, usize)> {
 /// (`decode_frame` re-verifies the bound as defense-in-depth).
 /// The 4-byte header is read with a peek-then-fill pattern so a
 /// partial header yields `UnexpectedEof` instead of being
-/// parsed as a length prefix — defects #127/#128 of #94.
+/// parsed as a length prefix — defects.
 pub fn read_frame_sync<R: std::io::Read>(
     reader: &mut R,
     buf: &mut Vec<u8>,
@@ -226,7 +226,7 @@ where
     let mut header = [0u8; 4];
     // Peek one byte to distinguish clean EOF from a truncated
     // header: a partial header must be an error, not a length
-    // prefix (defect #128 of #94).
+    // prefix (defect).
     match stream.read(&mut header[..1]).await {
         Ok(0) => return Ok(None),
         Ok(_) => {}

@@ -21,7 +21,7 @@
 //! every invocation (see also
 //! `crate::infra::fixtures::CANONICAL_WORKER_ENV_VARS`, mirrored by
 //! the bridge's `REQUIRED_ENV_VARS`). The set depends on the run's
-//! [`WorkTarget`] (DAR §6.1): issue runs keep the historical
+//! [`WorkTarget`]: issue runs keep the historical
 //! issue-shaped contract byte-for-byte; PR review runs carry a
 //! `pr` mode marker plus the four `CADUCEUS_PR_*` variables and
 //! **never** an `CADUCEUS_ISSUE_*` or `CADUCEUS_BRANCH_NAME`.
@@ -29,16 +29,14 @@
 //! Shared by both paths:
 //!
 //! | Variable | Value |
-//! |---|---|
 //! | `CADUCEUS_CONTEXT_JSON` | serialised run context |
 //! | `CADUCEUS_RUN_ID` | run identifier |
 //! | `CADUCEUS_WORKTREE_PATH` | host path of the mounted worktree |
 //! | `CADUCEUS_RESULT_PATH` | host result-file path (`<worktree>/worker-result.json`) |
 //!
-//! Issue path (byte-for-byte v0.1 contract, unchanged):
+//! Issue path (byte-for-byte early-release contract, unchanged):
 //!
 //! | Variable | Value |
-//! |---|---|
 //! | `CADUCEUS_BRANCH_NAME` | target branch name |
 //! | `CADUCEUS_ISSUE_BODY` | issue body |
 //! | `CADUCEUS_ISSUE_LABELS_JSON` | JSON array of issue labels |
@@ -46,10 +44,9 @@
 //! | `CADUCEUS_ISSUE_REPO` | `owner/repo` |
 //! | `CADUCEUS_ISSUE_TITLE` | issue title |
 //!
-//! PR review path (DAR §6.1 — no synthetic issue key, no branch):
+//! PR review path (no synthetic issue key, no branch):
 //!
 //! | Variable | Value |
-//! |---|---|
 //! | `CADUCEUS_WORK_TARGET` | `pr` |
 //! | `CADUCEUS_PR_NUMBER` | pull request number |
 //! | `CADUCEUS_PR_REPO` | `owner/repo` |
@@ -64,7 +61,7 @@
 //! reading with a 1 MiB cap before allocating the full document. The
 //! PR review path reads the same file name through
 //! [`parse_review_result_file`], which enforces the review contract
-//! (DAR §8/§10.3) and classifies every rejection as a
+//! and classifies every rejection as a
 //! worker-attributable execution failure.
 //!
 //! Every string field is validated:
@@ -135,7 +132,7 @@ pub const MAX_RESULT_FILE_BYTES: u64 = 1 << 20; // 1 MiB
 /// (title 256 + body 16 KiB + path 4096 + remediation 8 KiB) + 64
 /// KiB summary) so every caps-valid ordinary document fits the read;
 /// pathological escape-heavy serialization beyond this is rejected
-/// at the read as an execution failure (DAR §10.3).
+/// at the read as an execution failure.
 pub const MAX_REVIEW_RESULT_FILE_BYTES: u64 = 4 << 20; // 4 MiB
 
 /// Maximum size of the `summary` field.
@@ -193,8 +190,8 @@ pub struct WorkerResult {
     pub pull_request_title: String,
     #[serde(default)]
     pub artifacts: BTreeMap<String, serde_json::Value>,
-    /// Legacy release-N field, ignored in N+1; RETAINED so a
-    /// pre-upgrade `worker-result.json` written by a crashed N-era run
+    /// Legacy v1.0.0 field, ignored in v2.0.0; RETAINED so a
+    /// pre-upgrade `worker-result.json` written by a crashed v1.0.0-era run
     /// still parses under `deny_unknown_fields` (the resume path reads
     /// `result_path` from the finalization checkpoint). See the
     /// removal checklist in `src/state/queue/legacy_investigation.rs`.
@@ -218,7 +215,7 @@ pub enum WorkerStatus {
 ///
 /// The run's [`WorkTarget`] selects the emitted set: issue runs
 /// render the historical issue payload, PR review runs render the
-/// `pr` mode marker plus the four `CADUCEUS_PR_*` values (DAR §6.1).
+/// `pr` mode marker plus the four `CADUCEUS_PR_*` values.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SanitizedEnvInputs {
     /// The work item this run addresses. Issue runs emit
@@ -316,7 +313,7 @@ pub fn sanitized_env(
     // top. These override any parent entry with the same name
     // (a `CADUCEUS_*` value the operator may have set in the
     // shell is never trusted — the daemon owns them). The
-    // emitted set depends on the run's [`WorkTarget`] (DAR §6.1):
+    // emitted set depends on the run's [`WorkTarget`]:
     // issue runs keep the historical 10-name issue contract
     // byte-for-byte; PR review runs emit the `pr` mode marker plus
     // the four `CADUCEUS_PR_*` values and never an issue-shaped
@@ -396,7 +393,7 @@ pub fn sanitized_env(
 /// Validate the PR-path env inputs. Mirrors the issue-arm checks:
 /// every `CADUCEUS_PR_*` string must be non-empty and NUL-free and
 /// the pull request number must be positive. `base_ref`/`merge_base`
-/// are context (DAR §2.1) and do not enter the environment.
+/// are context and do not enter the environment.
 ///
 /// `pub(crate)` so the OCI env assembly in
 /// `executor::sandbox_spec::resolve_with_env` reuses this single
@@ -605,7 +602,7 @@ pub fn parse_result_file(path: &Path, issue: &IssueKey) -> CaduceusResult<Worker
 }
 
 /// Parse + validate a review run's `worker-result.json` at *path*
-/// (the #305 review ingress, DAR §6.2/§8/§10.3).
+/// (the review ingress).
 ///
 /// Same read-side invariants as [`parse_result_file`]: `O_NOFOLLOW`
 /// open, regular-file check, size cap (`MAX_REVIEW_RESULT_FILE_BYTES`)
@@ -615,7 +612,7 @@ pub fn parse_result_file(path: &Path, issue: &IssueKey) -> CaduceusResult<Worker
 /// semantics).
 ///
 /// Error surface — every rejection is an execution failure
-/// (`FailureClass::Worker`, DAR §8):
+/// (`FailureClass::Worker`):
 /// - read failures (missing, symlink, oversized, not regular) wrap
 ///   as `Worker { context: "read" }`;
 /// - a non-UTF-8 document wraps as `Worker { context: "parse" }`;
@@ -627,8 +624,8 @@ pub fn parse_result_file(path: &Path, issue: &IssueKey) -> CaduceusResult<Worker
 ///
 /// A `status: "failure"` document with no `review` is a VALID parse
 /// result — the run did not execute; the retry decision belongs to
-/// the tick (#312). A `verdict: "fail"` review is a SUCCESSFUL
-/// execution and is never encoded as `status: "failure"` (DAR §8).
+/// the tick. A `verdict: "fail"` review is a SUCCESSFUL
+/// execution and is never encoded as `status: "failure"`.
 pub fn parse_review_result_file(path: &Path) -> CaduceusResult<crate::review::ReviewResult> {
     let bytes = read_capped_file(path, MAX_REVIEW_RESULT_FILE_BYTES).map_err(|err| {
         CaduceusError::Worker {

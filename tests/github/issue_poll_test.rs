@@ -10,7 +10,7 @@
 //! - No Events API fields (the typed schema decodes only the
 //!   documented fields and silently ignores Events-API noise)
 //!
-//! The investigation poll and merge were removed in N+1 (issue #331);
+//! The investigation poll and merge were removed in v2.0.0;
 //! their tests went with the feature.
 
 use caduceus::config::Config;
@@ -395,7 +395,7 @@ async fn events_api_fields_are_ignored() {
 }
 
 // from_cache AND semantics
-// (merge_outcomes was removed in N+1, issue #331 — there is a single
+// (merge_outcomes was removed in v2.0.0, — there is a single
 // poll outcome now, so the AND semantics moved into `poll_repo`.)
 
 // Multiple repos

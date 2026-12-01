@@ -1,5 +1,5 @@
 //! Tests for `build_supervisor_command` argument construction —
-//! regression guard for contract/EXEC-001 (issue #93).
+//! regression guard for contract/EXEC-001.
 //!
 //! The bug: the `--` separator was prepended to *every* worker arg
 //! instead of once before the first one, corrupting the argv with
@@ -77,7 +77,7 @@ fn sample_cmd(worker_command: Vec<String>) -> std::process::Command {
     )
 }
 
-/// PR-target argv (DAR §6.1): exactly one `--pr-target-json` flag
+/// PR-target argv: exactly one `--pr-target-json` flag
 /// carrying the serialized `ReviewTarget`, no `--issue`-shaped flags.
 fn sample_pr_cmd(worker_command: Vec<String>) -> std::process::Command {
     let pr = ReviewTarget {
@@ -185,7 +185,7 @@ fn build_supervisor_command_preserves_multi_arg_worker_command() {
     );
 }
 
-// ── PR-target argv (DAR §6.1) ─────────────────────────────────
+// ── PR-target argv ─────────────────────────────────
 
 #[test]
 fn pr_target_argv_carries_one_pr_flag_and_no_issue_flags() {
@@ -196,7 +196,7 @@ fn pr_target_argv_carries_one_pr_flag_and_no_issue_flags() {
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
 
-    // The PR flag sits immediately after `--run-id` (DAR §6.1).
+    // The PR flag sits immediately after `--run-id`.
     let run_id_pos = args.iter().position(|a| a == "--run-id").unwrap();
     assert_eq!(args[run_id_pos + 1], "run-pr-42");
     assert_eq!(args[run_id_pos + 2], "--pr-target-json");

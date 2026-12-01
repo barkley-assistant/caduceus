@@ -1,4 +1,4 @@
-//! Security posture catalogue (issue #324, DAR §15 security row).
+//! Security posture catalogue (security row).
 //!
 //! Pure mapping: every security-relevant test must exist as a named
 //! `fn` in its suite file. Mirrors the
@@ -6,19 +6,19 @@
 //! the CI-enforced catalogue that the security tests are wired — it
 //! does NOT run them, it asserts their existence and registration.
 //!
-//! Coverage map (issue #324's four acceptance criteria):
+//! Coverage map ('s four acceptance criteria):
 //! - AC1 (corpus, no semantic change): the corpus harness below.
 //! - AC2 (each denied sandbox op enforced): the live sandbox rows —
 //!   host sentinel, daemon state, capabilities, network, and the RO
-//!   `.git` shadow's git-metadata-mutation denial (#324's new test).
+//!   `.git` shadow's git-metadata-mutation denial (new test).
 //! - AC3 (mutation violation + control-file tamper → Terminal +
 //!   event): the review-integrity rows (rebadged, not duplicated).
 //! - AC4 (fork PR never reaches the worker): the fork rows —
-//!   predicate, discovery RowAction, and the #324 integration test.
+//!   predicate, discovery RowAction, and the integration test.
 
 const SECURITY_TESTS: &[(&str, &str, &str)] = &[
     // (area, suite file, fn name)
-    // Corpus (hermetic, issue #324)
+    // Corpus (hermetic)
     (
         "corpus",
         "tests/security/corpus_test.rs",
@@ -55,7 +55,7 @@ const SECURITY_TESTS: &[(&str, &str, &str)] = &[
         "tests/executor/oci_isolation_live_test.rs",
         "network_none_unreachable_live",
     ),
-    // Mutation + control-file (hermetic; AC3 via #306's suite)
+    // Mutation + control-file (hermetic; AC3 suite)
     (
         "mutation-violation",
         "tests/repo/review_integrity_test.rs",
@@ -92,7 +92,7 @@ const SECURITY_TESTS: &[(&str, &str, &str)] = &[
         "tests/security/fork_adversarial_test.rs",
         "fork_pr_fixture_never_enqueued",
     ),
-    // Fork quarantine lifecycle (#337 Phase 2): the full allowed-fork
+    // Fork quarantine lifecycle: the full allowed-fork
     // path — discovery → quarantine fetch → worktree → terminal →
     // quarantine removal.
     (

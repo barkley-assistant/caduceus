@@ -1,4 +1,4 @@
-//! Unit tests for the review-claim stale reaper (issue #371).
+//! Unit tests for the review-claim stale reaper.
 //!
 //! `caduceus::state::queue::reap_stale_review_claims` is the sibling
 //! of the issue-claim reaper: identical liveness rule

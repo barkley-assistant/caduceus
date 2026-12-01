@@ -1,4 +1,4 @@
-//! `caduceus review` — review observability CLI (issue #318, DAR §13).
+//! `caduceus review` — review observability CLI.
 //!
 //! Three read-only subcommands over the review stores (queue, per-PR
 //! state, history) on BOTH state backends:
@@ -65,11 +65,11 @@ pub enum ReviewAction {
     },
 }
 
-/// One §13 per-row view: the queue entry joined with its `(repo, pr)`
+/// One per-row view: the queue entry joined with its `(repo, pr)`
 /// state row and, for terminal rows, the latest same-generation
 /// history row's execution status and verdict (the entry's own run
 /// outcome — the per-PR last verdict is only a fallback for entries
-/// with no run, issue #387). The same field set is rendered by
+/// with no run). The same field set is rendered by
 /// the human and JSON paths (`--json` only changes the rendering).
 #[derive(Serialize)]
 struct ReviewRow {
@@ -85,7 +85,7 @@ struct ReviewRow {
     execution_status: Option<String>,
     /// Entry's own run verdict (latest same-generation history row);
     /// falls back to the PR's last verdict only when the entry has
-    /// no completed run (issue #387).
+    /// no completed run.
     verdict: Option<String>,
     last_error: Option<String>,
     reviewed_at: Option<String>,
@@ -95,7 +95,7 @@ struct ReviewRow {
 }
 
 /// Defensively parsed fields of one history row's `result_json`
-/// document (DAR §4.3). Old schema versions surface as raw
+/// document. Old schema versions surface as raw
 /// `result_json` + a `parse_error`; they are never back-migrated.
 #[derive(Serialize)]
 struct HistorySummary {
@@ -181,7 +181,7 @@ fn run_review_status(config: &Config, repo_filter: Option<&str>, json: bool) -> 
 }
 
 /// `caduceus review list [--json]` — every review queue entry as a
-/// table (JSON: the full §13 per-row field set).
+/// table (JSON: the full per-row field set).
 fn run_review_list(config: &Config, json: bool) -> CaduceusResult<()> {
     let store = open_store(config, json)?;
     let queue = store.review_queue_snapshot()?;
@@ -275,7 +275,7 @@ fn open_store(config: &Config, json: bool) -> CaduceusResult<ReviewStore> {
     }
 }
 
-/// Build the §13 per-row views for the given queue entries.
+/// Build the per-row views for the given queue entries.
 fn rows_for(store: &ReviewStore, entries: &[&ReviewQueueEntry]) -> CaduceusResult<Vec<ReviewRow>> {
     entries
         .iter()
@@ -329,7 +329,7 @@ fn row_for(
 /// non-terminal rows (no history row for their generation) carry
 /// `None`. A `failed` verdict run is still `success` here —
 /// `status` describes execution, `verdict` describes the outcome
-/// (DAR §8: the two never conflate).
+/// (the two never conflate).
 fn derive_execution_status(
     entry: &ReviewQueueEntry,
     history: &[ReviewHistoryRow],
@@ -343,7 +343,7 @@ fn derive_execution_status(
 /// entry has no completed run. Generation matching implies head-SHA
 /// matching: every admission bumps the per-PR generation (a same-SHA
 /// re-review replaces the entry under a new one), and a run completes
-/// under the claimed entry's own target (DAR §9.4).
+/// under the claimed entry's own target.
 fn latest_same_generation_row<'a>(
     entry: &ReviewQueueEntry,
     history: &'a [ReviewHistoryRow],
@@ -353,13 +353,13 @@ fn latest_same_generation_row<'a>(
         .rfind(|row| row.review_generation == entry.review_generation)
 }
 
-/// Per-entry verdict (issue #387): an entry that HAS a completed run
+/// Per-entry verdict: an entry that HAS a completed run
 /// shows that run's verdict — the latest same-generation history
 /// row's `ReviewResult.review.verdict` — never the PR's current
 /// verdict, so a superseded FAIL review no longer displays as PASS.
 /// When the row's document cannot be read (old schema version,
 /// malformed document, or an execution failure with no review
-/// payload) the defensive-parse contract (DAR §4.3) surfaces `None`;
+/// payload) the defensive-parse contract surfaces `None`;
 /// the PR-level verdict is NOT substituted for a run that exists.
 /// Only entries with no same-generation run (queued, in-progress)
 /// fall back to the PR-level `ReviewState.last_verdict`.
@@ -397,7 +397,7 @@ fn history_summary(row: &ReviewHistoryRow) -> HistorySummary {
 /// panics and never back-migrates: schema versions other than the
 /// current one (and malformed documents) surface as
 /// `(None, None, None, Some(parse_error))` with the raw document kept
-/// in the caller's `result_json` field (DAR §4.3).
+/// in the caller's `result_json` field.
 ///
 /// Returns `(status, verdict, summary, parse_error)`.
 fn parse_result_document(
@@ -575,7 +575,7 @@ fn render_status_human(
 }
 
 /// Human list renderer: tab-separated table in plain mode; aligned,
-/// coloured columns on an interactive terminal (the full §13 field set is
+/// coloured columns on an interactive terminal (the full field set is
 /// available via `--json` and `show`).
 fn render_list_human(entries: &BTreeMap<String, ReviewQueueEntry>, rows: &[ReviewRow]) -> String {
     let style = display::detect_style();

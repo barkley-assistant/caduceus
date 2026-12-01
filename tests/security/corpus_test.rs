@@ -1,4 +1,4 @@
-//! Security adversarial corpus (issue #324, DAR §11.3, §15).
+//! Security adversarial corpus.
 //!
 //! Hermetic: no engine, no I/O beyond reading the fixture files.
 //! Each case feeds an adversarial PR/diff/context/discussion through

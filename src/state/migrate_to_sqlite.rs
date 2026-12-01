@@ -1,8 +1,8 @@
 //! SQLite migration support — `caduceus migrate-state --to-sqlite`.
 //!
 //! This module adds the v1.0 migration path that reads the current
-//! JSON queue state and metadata and imports them into the SQLite
-//! store in one transaction.
+//! JSON queue state, metadata, and Auto Review sidecars and imports
+//! them into the SQLite store in one transaction.
 
 use std::path::Path;
 
@@ -10,6 +10,13 @@ use chrono::Utc;
 use rusqlite::params;
 
 use crate::infra::error::{CaduceusError, CaduceusResult};
+use crate::state::review::{
+    load_ci_rejections_json, load_history_json, load_queue_json, load_state_map_json,
+    persist_ci_rejections_sqlite, persist_history_sqlite, persist_queue_sqlite,
+    persist_state_map_sqlite, CiRejectionFile, ReviewHistoryFile, ReviewQueueState, ReviewStateMap,
+    REVIEW_CI_REJECTIONS_FILENAME, REVIEW_HISTORY_FILENAME, REVIEW_QUEUE_FILENAME,
+    REVIEW_STATE_FILENAME,
+};
 use crate::store;
 
 /// Whether to acquire the daemon lock during migration.
@@ -21,14 +28,38 @@ pub enum LockPolicy {
     Skip,
 }
 
+/// How many review sidecar rows were (or would be) migrated.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ReviewMigrationCounts {
+    pub queue: u64,
+    pub state: u64,
+    pub history: u64,
+    pub ci_rejections: u64,
+}
+
+impl ReviewMigrationCounts {
+    /// Total review rows across all four sidecars.
+    pub fn total(&self) -> u64 {
+        self.queue + self.state + self.history + self.ci_rejections
+    }
+}
+
 /// Outcome of a SQLite migration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SqliteMigrationOutcome {
     /// Entries were migrated to SQLite.
-    Migrated { entries: u64 },
+    Migrated {
+        entries: u64,
+        review: ReviewMigrationCounts,
+        /// Review SQLite tables that already had rows and were left alone.
+        skipped_review_tables: Vec<String>,
+    },
     /// Dry-run: nothing was modified.
-    DryRun { would_migrate: u64 },
-    /// The SQLite store is already current.
+    DryRun {
+        would_migrate: u64,
+        review: ReviewMigrationCounts,
+    },
+    /// Nothing to migrate from JSON into SQLite.
     AlreadyCurrent,
 }
 
@@ -38,12 +69,59 @@ pub struct SqliteMigrationReport {
     pub outcome: SqliteMigrationOutcome,
 }
 
+struct LoadedReviewSidecars {
+    queue: ReviewQueueState,
+    state: ReviewStateMap,
+    history: ReviewHistoryFile,
+    ci_rejections: CiRejectionFile,
+}
+
+impl LoadedReviewSidecars {
+    fn counts(&self) -> ReviewMigrationCounts {
+        ReviewMigrationCounts {
+            queue: self.queue.entries.len() as u64,
+            state: self.state.states.len() as u64,
+            history: self.history.rows.len() as u64,
+            ci_rejections: self.ci_rejections.rejections.len() as u64,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.counts().total() == 0
+    }
+}
+
+fn load_review_sidecars(state_dir: &Path) -> CaduceusResult<LoadedReviewSidecars> {
+    Ok(LoadedReviewSidecars {
+        queue: load_queue_json(&state_dir.join(REVIEW_QUEUE_FILENAME))?,
+        state: load_state_map_json(&state_dir.join(REVIEW_STATE_FILENAME))?,
+        history: load_history_json(&state_dir.join(REVIEW_HISTORY_FILENAME))?,
+        ci_rejections: load_ci_rejections_json(&state_dir.join(REVIEW_CI_REJECTIONS_FILENAME))?,
+    })
+}
+
+fn table_row_count(
+    conn: &rusqlite::Connection,
+    state_dir: &Path,
+    table: &str,
+) -> CaduceusResult<i64> {
+    conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+        row.get(0)
+    })
+    .map_err(|e| CaduceusError::StateCorrupt {
+        path: state_dir.join(store::DB_FILENAME),
+        message: format!("cannot count rows in {table}: {e}"),
+    })
+}
+
 /// Migrate the JSON state in `state_dir` to the SQLite store.
 ///
 /// 1. Acquires the daemon lock (unless `lock_policy` is `Skip`).
-/// 2. Reads the current JSON queue state and metadata.
+/// 2. Reads the current JSON queue state, metadata, and review sidecars.
 /// 3. Opens the SQLite store (creates schema if needed).
-/// 4. Imports queue entries and metadata in a single transaction.
+/// 4. Imports queue entries, metadata, and review tables in one transaction.
+///    Review tables that already contain rows are skipped (JSON sidecars
+///    remain on disk after a switch and must not overwrite newer SQLite).
 ///
 /// On success, the SQLite store is the active backend and the
 /// JSON files are left untouched (they serve as a validated backup).
@@ -118,7 +196,10 @@ pub fn migrate_to_sqlite(
         Vec::new()
     };
 
-    if json_entries.is_empty() && json_meta.is_empty() {
+    let review = load_review_sidecars(state_dir)?;
+    let review_counts = review.counts();
+
+    if json_entries.is_empty() && json_meta.is_empty() && review.is_empty() {
         return Ok(SqliteMigrationReport {
             outcome: SqliteMigrationOutcome::AlreadyCurrent,
         });
@@ -128,6 +209,7 @@ pub fn migrate_to_sqlite(
         return Ok(SqliteMigrationReport {
             outcome: SqliteMigrationOutcome::DryRun {
                 would_migrate: json_entries.len() as u64,
+                review: review_counts,
             },
         });
     }
@@ -220,6 +302,52 @@ pub fn migrate_to_sqlite(
         })?;
     }
 
+    // Review sidecars: import only into empty tables so a later
+    // --to-sqlite cannot DELETE-then-INSERT over newer SQLite rows
+    // using leftover JSON backups.
+    let mut migrated_review = ReviewMigrationCounts::default();
+    let mut skipped_review_tables = Vec::new();
+
+    let queue_rows = table_row_count(&tx, state_dir, "review_queue_entries")?;
+    if review_counts.queue > 0 {
+        if queue_rows == 0 {
+            persist_queue_sqlite(&tx, &review.queue)?;
+            migrated_review.queue = review_counts.queue;
+        } else {
+            skipped_review_tables.push("review_queue_entries".to_string());
+        }
+    }
+
+    let state_rows = table_row_count(&tx, state_dir, "review_state")?;
+    if review_counts.state > 0 {
+        if state_rows == 0 {
+            persist_state_map_sqlite(&tx, &review.state)?;
+            migrated_review.state = review_counts.state;
+        } else {
+            skipped_review_tables.push("review_state".to_string());
+        }
+    }
+
+    let history_rows = table_row_count(&tx, state_dir, "review_history")?;
+    if review_counts.history > 0 {
+        if history_rows == 0 {
+            persist_history_sqlite(&tx, &review.history)?;
+            migrated_review.history = review_counts.history;
+        } else {
+            skipped_review_tables.push("review_history".to_string());
+        }
+    }
+
+    let ci_rows = table_row_count(&tx, state_dir, "review_ci_rejections")?;
+    if review_counts.ci_rejections > 0 {
+        if ci_rows == 0 {
+            persist_ci_rejections_sqlite(&tx, &review.ci_rejections)?;
+            migrated_review.ci_rejections = review_counts.ci_rejections;
+        } else {
+            skipped_review_tables.push("review_ci_rejections".to_string());
+        }
+    }
+
     tx.commit().map_err(|e| CaduceusError::StateCorrupt {
         path: state_dir.join(store::DB_FILENAME),
         message: format!("cannot commit migration transaction: {e}"),
@@ -232,6 +360,8 @@ pub fn migrate_to_sqlite(
     Ok(SqliteMigrationReport {
         outcome: SqliteMigrationOutcome::Migrated {
             entries: json_entries.len() as u64,
+            review: migrated_review,
+            skipped_review_tables,
         },
     })
 }

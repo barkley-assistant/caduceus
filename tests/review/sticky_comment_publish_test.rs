@@ -1,4 +1,4 @@
-//! Sticky-comment publish flow tests (issue #308, DAR §9.2–9.3).
+//! Sticky-comment publish flow tests.
 //!
 //! Coverage:
 //!
@@ -88,7 +88,7 @@ fn render_input_gen<'a>(r: &'a Review, generation: u64) -> RenderInput<'a> {
     }
 }
 
-/// New-comment-mode render at an arbitrary generation (issue #394).
+/// New-comment-mode render at an arbitrary generation.
 fn nc_render_input<'a>(r: &'a Review, generation: u64) -> RenderInput<'a> {
     RenderInput {
         review: r,
@@ -240,7 +240,7 @@ async fn generation_target_returns_none_when_generation_absent() {
 
 #[tokio::test]
 async fn latest_target_adopts_legacy_untagged_comment() {
-    // Pre-#394 PRs carry the untagged marker; it parses as gen 0 and
+    // Pre- PRs carry the untagged marker; it parses as gen 0 and
     // is adopted when it is the only marker comment.
     let gh = MockGitHub::start().await;
     gh.mount_paged(
@@ -702,10 +702,8 @@ async fn voice_gate_blocks_publish_before_http() {
     assert_eq!(gh.counts().total(), 0, "no HTTP before the gate");
 }
 
-// -----------------------------------------------------------------------
-// New-comment publication mode (issue #394) — fresh comment per
+// New-comment publication mode — fresh comment per
 // generation, history untouched
-// -----------------------------------------------------------------------
 
 #[tokio::test]
 async fn new_comment_gen2_creates_second_comment_without_patching_history() {

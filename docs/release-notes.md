@@ -82,7 +82,7 @@ investigation queue entry (queued, in-progress, or awaiting-review) is:
 
 1. moved to the `skipped` phase, with `last_error` naming this removal
    (`investigation removed in v2.0.0 (#331); terminated by the startup
-   reconcile pass (DAR §4.4) — no work was executed`),
+   reconcile pass — no work was executed`),
 2. archived through the standard audit seam
    (`investigation_archived`, `source=reconcile/startup`), and
 3. reported with the operator-visible termination event

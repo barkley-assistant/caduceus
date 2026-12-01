@@ -279,7 +279,7 @@ fn requeue_infrastructure_does_not_increment_attempts() {
 fn rate_limit_reset_is_immediate_after_cleanup() {
     // The contract says rate-limit uses the persisted reset time.
     // The reset time is supplied by the caller (the
-    // rate-limit observer in Phase 2) via requeue_infrastructure.
+    // rate-limit observer) via requeue_infrastructure.
     // After requeue, the entry is eligible at the supplied time.
     let root = tempdir("rate-reset");
     let store = StateStore::open(&root).expect("open");
@@ -562,7 +562,7 @@ fn complete_with_wrong_run_id_is_rejected() {
 #[test]
 fn large_error_string_is_accepted() {
     // The spec says "records a bounded error string" — for the
-    // v0.1 we accept the caller's error verbatim. A future
+    // Early releases we accept the caller's error verbatim. A future
     // amendment may cap the length. For now we just ensure
     // storing a 1 KiB error doesn't panic and round-trips.
     let root = tempdir("large-error");

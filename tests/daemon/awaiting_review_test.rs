@@ -129,9 +129,7 @@ fn extract_http_status_only_matches_github_api_variant() {
     assert_eq!(extract_http_status_for_tests(&err), None);
 }
 
-// ---------------------------------------------------------------------------
-// Terminal / Infrastructure / Retry dispatch (issue #167)
-// ---------------------------------------------------------------------------
+// Terminal / Infrastructure / Retry dispatch
 
 fn cfg(tmp: &std::path::Path) -> Config {
     Config::test_defaults(tmp)
@@ -306,9 +304,7 @@ async fn needs_attention_maps_to_failed() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Trigger-label removal on terminal-success transitions (issue #168)
-// ---------------------------------------------------------------------------
+// Trigger-label removal on terminal-success transitions
 
 async fn seed_awaiting_review(
     state_dir: &std::path::Path,

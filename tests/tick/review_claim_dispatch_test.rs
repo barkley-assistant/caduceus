@@ -1,4 +1,4 @@
-//! Claim-side review dispatch tests (issue #339, DAR §6.1–6.2, §8.1):
+//! Claim-side review dispatch tests:
 //! `run_review_claim` driven through the public `*_for_tests` seam
 //! against a real local git remote, a wiremock GitHub, and a
 //! closure-driven mock executor (the `Services::for_tests` precedent).
@@ -10,11 +10,11 @@
 //! - TrustedHost result path (`<worktree>/worker-result.json`);
 //! - OCI result path (`<state_dir>/oci-runs/<run_id>/output/...`),
 //!   proving the daemon reads `ExecutorOutcome.result_path`
-//!   exclusively (DAR §6.2);
+//!   exclusively;
 //! - missing result → retry (Queued + attempts+1);
 //! - invalid result → retry;
 //! - control-file mutation → Terminal NeedsAttention with the
-//!   worktree KEPT (DAR §10);
+//!   worktree KEPT;
 //! - `HeadShaUnavailable` → quiet skip;
 //! - oversized diff → direct skip (deterministically unreviewable,
 //!   never the retry path).
@@ -605,9 +605,7 @@ async fn oci_result_path_variant_reads_mode_correct_path() {
     assert_eq!(history_rows(&fixture.store).len(), 1);
 }
 
-// ---------------------------------------------------------------------------
-// Retry paths (DAR §8.1 Worker row)
-// ---------------------------------------------------------------------------
+// Retry paths (Worker row)
 
 #[tokio::test]
 #[serial_test::serial]
@@ -616,7 +614,7 @@ async fn missing_result_retries_with_budget() {
     let mock: Arc<dyn Executor> = Arc::new(MockExecutor {
         f: move |_spec: &ExecutorSpec| {
             // No result file is written: the daemon must treat a
-            // missing result as an execution failure (DAR §6.2).
+            // missing result as an execution failure.
             ok_outcome(PathBuf::from("/dev/null/does-not-exist.result.json"))
         },
     });
@@ -683,9 +681,7 @@ async fn invalid_result_retries_with_budget() {
     assert_eq!(history_rows(&fixture.store).len(), 0);
 }
 
-// ---------------------------------------------------------------------------
-// Terminal mutation path (DAR §10)
-// ---------------------------------------------------------------------------
+// Terminal mutation path
 
 #[tokio::test]
 #[serial_test::serial]
@@ -694,7 +690,7 @@ async fn mutation_is_terminal_and_worktree_kept() {
     let mock: Arc<dyn Executor> = Arc::new(MockExecutor {
         f: move |spec: &ExecutorSpec| {
             // The worker tampers with a daemon control file: the
-            // pre-run digest no longer matches (DAR §10.2).
+            // pre-run digest no longer matches.
             let prompt_path = spec.worktree.join(PROMPT_FILENAME);
             std::fs::write(&prompt_path, "tampered prompt").expect("tamper with prompt");
             ok_outcome(PathBuf::from("/dev/null/none"))
@@ -723,7 +719,7 @@ async fn mutation_is_terminal_and_worktree_kept() {
         Some("review/mutation_violation")
     );
 
-    // Forensic evidence: the worktree survives (DAR §8.1 Terminal
+    // Forensic evidence: the worktree survives (Terminal
     // row). Its path is `<storage>/worktrees/review/owner/r/<run_id>`.
     let storage = fixture
         .cfg
@@ -741,9 +737,7 @@ async fn mutation_is_terminal_and_worktree_kept() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Quiet-skip paths (DAR §8.1 fourth route)
-// ---------------------------------------------------------------------------
+// Quiet-skip paths (fourth route)
 
 #[tokio::test]
 #[serial_test::serial]
@@ -817,20 +811,18 @@ async fn oversized_diff_is_direct_skip() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// DAR §13 dispatch-event capture (issue #318: per-transition emission
+// Dispatch-event capture (per-transition emission
 // tests). AC3's never-interchange is enforced at PATH level here: each
 // capture asserts the transition's own event is present AND the other
 // verdict/execution event is absent, so a future swap of the two emit
 // sites cannot pass silently.
 //
 // EVERY test in this binary that runs `run_review_claim` is serial
-// (the #167 finding): `tracing_core` caches callsite interest
+// (the finding): `tracing_core` caches callsite interest
 // process-wide, and a sibling running the same event callsites without
 // a subscriber installed would register them as never-enabled and
 // silently drop the capture (same discipline as
 // orchestration_active_run_inline_test.rs:723-735).
-// ---------------------------------------------------------------------------
 
 #[tokio::test]
 #[serial_test::serial]
@@ -960,7 +952,7 @@ async fn execution_failed_and_retry_scheduled_capture_on_retry() {
     let mock: Arc<dyn Executor> = Arc::new(MockExecutor {
         f: move |_spec: &ExecutorSpec| {
             // No result file: an execution failure through the retry
-            // budget (DAR §6.2), NOT a failed verdict.
+            // budget, NOT a failed verdict.
             ok_outcome(PathBuf::from("/dev/null/does-not-exist.result.json"))
         },
     });
@@ -1018,9 +1010,7 @@ async fn execution_failed_and_retry_scheduled_capture_on_retry() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Fork-quarantine lifecycle (issue #337 Phase 2, PR #379 must-fix 1)
-// ---------------------------------------------------------------------------
+// Fork-quarantine lifecycle (must-fix 1)
 
 /// Build a fresh store + claimed entry + guard with a REAL fork
 /// quarantine clone attached under the store's state dir (base
@@ -1070,12 +1060,12 @@ async fn guarded_fork_run(label: &str, base_url: &str) -> (ReviewRunGuard, PathB
     (guard, dir)
 }
 
-/// The fork quarantine teardown contract is TERMINAL-ONLY (DAR
-/// §11.2, plan §3.2): the requeue routes — retry→Queued,
+/// The fork quarantine teardown contract is TERMINAL-ONLY (
+/// plan): the requeue routes — retry→Queued,
 /// infrastructure, cancellation — keep the clone so a retried fork
 /// claim reuses it, while every terminal route (Done, Skipped,
 /// NeedsAttention, and the terminal Failed arm of finish_retry)
-/// removes it. Regression for PR #379 must-fix 1: the guard used to
+/// removes it. Regression for must-fix 1: the guard used to
 /// tear the quarantine down on non-terminal routes, so a retried
 /// fork claim silently fell back to the production-mirror path.
 #[tokio::test]
@@ -1159,8 +1149,8 @@ async fn fork_quarantine_teardown_is_terminal_only() {
     }
 }
 
-/// Claim-level retry-reuse regression (PR #379 must-fix 1, DAR
-/// §11.2 / plan §3.2): a fork run that fails through the retry
+/// Claim-level retry-reuse regression (must-fix 1,
+/// / plan): a fork run that fails through the retry
 /// budget keeps its quarantine clone, and the RETRIED claim finds
 /// and reuses the SAME clone — the production-mirror resolver is
 /// never consulted (a panicking resolver proves the mirror branch
@@ -1171,7 +1161,7 @@ async fn fork_quarantine_teardown_is_terminal_only() {
 async fn fork_retry_reuses_quarantine_production_mirror_never_consulted() {
     let (remote_dir, base_sha, _mid, head_sha) = fresh_remote("claim-fork-retry-git");
     // The fork remote: a bare clone of the base serving the fork PR
-    // head SHA (the quarantine fetch story, #337 Phase 2).
+    // head SHA (the quarantine fetch story).
     let root = tempdir("claim-fork-retry-fork");
     let fork_dir = root.join("fork.git");
     let clone = Command::new("git")

@@ -1,5 +1,7 @@
 # Build artifacts
 target/
+*.rmeta
+libcfg_test.rmeta
 
 # Python bytecode
 __pycache__/

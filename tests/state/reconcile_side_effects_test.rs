@@ -9,7 +9,7 @@
 //! - **4.2-AC-03** — Return actionable evidence when unresolved.
 //!   A conflicting remote marker returns a structured error with
 //!   run_id, stage, expected_marker, and observed_marker.
-//! - **4.2-AC-04** — Persist run-and-stage operation IDs.
+//! - — Persist run-and-stage operation IDs.
 //!   Checkpoint rows carry operation_id and remote_marker columns.
 
 use std::fs;
@@ -32,7 +32,7 @@ fn db_path() -> PathBuf {
     dir.join("test.db")
 }
 
-// 4.2-AC-04: Operation ID and remote marker columns
+// Operation ID and remote marker columns
 
 #[test]
 fn checkpoint_has_operation_id_and_remote_marker_columns() {
@@ -212,7 +212,7 @@ fn reconciliation_failed_error_has_structured_fields() {
     assert!(msg.contains("404"), "error must mention details");
 }
 
-// 4.2-AC-04: Schema migration preserves existing data
+// Schema migration preserves existing data
 
 #[test]
 fn schema_v2_adds_nullable_columns() {

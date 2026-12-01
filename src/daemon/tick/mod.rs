@@ -21,7 +21,7 @@
 //!    `run_retention_days`.
 //! 5. Build the typed GitHub [`Client`], discover watched
 //!    repos, poll typed open issues, enqueue summaries.
-//!    Step 5.5 (issue #312, between issue polling and the
+//!    Step 5.5 (between issue polling and the
 //!    drain): when `auto_review.enabled` and not in dry
 //!    run, poll watched repos' pull requests and admit
 //!    genuinely new head revisions into the review queue:
@@ -29,14 +29,14 @@
 //!    merge-base capture at admission, bounded by
 //!    `max_reviews_per_tick`. Per-repo failures
 //!    log-and-continue; the step never aborts the tick.
-//!    Step 5.55 (issue #335, between discovery and the
+//!    Step 5.55 (between discovery and the
 //!    publication poll): scan open PRs' comments for the
 //!    configured `rerun_command` and enqueue an explicit
 //!    same-SHA re-review when an allowlisted author asked.
 //! 6. Acquire the next eligible entry. If no entry is
 //!    eligible, finish as [`TickOutcome::Idle304`] (all
 //!    responses were cached 304s) or [`TickOutcome::IdleEmpty`]
-//!    otherwise. Step 6.5a (issue #339): after the issue drain,
+//!    otherwise. Step 6.5a: after the issue drain,
 //!    claim eligible review entries via `acquire_next_review`
 //!    through the same worker pool and JoinSet, bounded by
 //!    `max_reviews_per_tick`.
@@ -48,7 +48,7 @@
 //! 8. Spawn the worker through the canonical supervisor and
 //!    classify every error into a [`FailureClass`].
 //! 9. On success, run code or dry-run finalization (the
-//!    investigation route was removed in N+1); teardown always runs.
+//!    investigation route was removed in v2.0.0); teardown always runs.
 //! 10. Persist `last_tick_finished` and the final outcome.
 
 use std::future::Future;
@@ -89,7 +89,7 @@ use tokio::task::JoinSet;
 pub fn run() -> CaduceusResult<u8> {
     // Block SIGINT/SIGTERM before any config / logging work so a
     // signal delivered during startup pends instead of hitting the
-    // default disposition and killing the process (issue #270).
+    // default disposition and killing the process.
     // Idempotent; `run_blocking` blocks again and installs the
     // handlers / restores the mask.
     signals::block_idle_signals()
@@ -110,7 +110,7 @@ pub fn run() -> CaduceusResult<u8> {
 /// `TickOutcome::Cancelled` / exit 0.
 pub fn run_blocking(cfg: Config) -> CaduceusResult<TickOutcome> {
     // Block SIGINT/SIGTERM before the runtime spawns its worker
-    // threads (issue #270). Every worker thread inherits the blocked
+    // threads. Every worker thread inherits the blocked
     // mask and restores its own mask via the `on_thread_start` hook
     // below once `install_idle_handlers` has installed the tokio
     // handlers; the orchestrator thread restores its mask right after
@@ -145,7 +145,7 @@ pub fn run_blocking(cfg: Config) -> CaduceusResult<TickOutcome> {
     // Open the host-wide lease store once per process. The pool
     // consults this before granting a permit so overlapping cron
     // ticks cannot exceed the configured `worker_parallelism`
-    // (issue #106 — closes the SCHED-001 "bounded single-host
+    // (closes the SCHED-001 "bounded single-host
     // concurrency" contract gap). `LeaseStore::open` returns
     // `CaduceusError::State(...)` on I/O failure, which surfaces as
     // a non-zero exit per the CLI contract.
@@ -264,7 +264,7 @@ pub async fn tick(
         crate::worktree::gc::prune_legacy_registrations(&cfg).await;
     }
 
-    // 0.7. Disk-pressure sampler (issue #245). When the watchdog is
+    // 0.7. Disk-pressure sampler. When the watchdog is
     //      enabled, spawn a background loop that samples the free
     //      space of the device-ID-deduped filesystems hosting the
     //      state dir, repo storage, and worktree base every
@@ -405,7 +405,7 @@ pub async fn tick(
     )
     .await;
 
-    // 3.2b. Reap orphan REVIEW claims (issue #371): sibling pass over
+    // 3.2b. Reap orphan REVIEW claims: sibling pass over
     // `review-claims/` with the same liveness rule as the issue
     // reaper. The issue pass above never touches the review dir and
     // this pass never touches `claims/` (sibling-queue invariant).
@@ -426,7 +426,7 @@ pub async fn tick(
                         tracing::warn!(error = %err, "auto worktree gc failed; continuing tick")
                     }
                 }
-                // Review worktree sweep (#299): same lock, same
+                // Review worktree sweep: same lock, same
                 // best-effort log-and-continue contract.
                 let review_runner = GitRunner::new(&cfg);
                 match crate::repo::review_worktree::gc_review_worktrees(
@@ -461,7 +461,7 @@ pub async fn tick(
     }
 
     // 3.5b. Prune state-dir backup/corruption archives older than
-    //      `run_retention_days` (issue #402). Best-effort like its
+    //      `run_retention_days`. Best-effort like its
     //      siblings: a failure logs and never aborts the tick. The
     //      sweep only ever matches the daemon's own timestamped
     //      archive classes; untimed corrupt markers and active state
@@ -475,7 +475,7 @@ pub async fn tick(
     }
 
     // 3.5c. Prune finished-run artifacts in `<state_dir>/runs/`
-    //      older than `run_retention_days` (issue #403): worker
+    //      older than `run_retention_days`: worker
     //      transcripts, archived results, dry-run previews, and
     //      stale heartbeats. Best-effort like its siblings: a
     //      failure logs and never aborts the tick. The
@@ -564,7 +564,7 @@ pub async fn tick(
         return Err(err);
     }
 
-    // 5.5. Auto Review PR discovery + admission (issue #312, DAR §5).
+    // 5.5. Auto Review PR discovery + admission.
     //      Runs only when `auto_review.enabled` (and not in dry run).
     //      Per-repo failures log-and-continue; a step-level error is
     //      classified, logged, and folded into the tick's final
@@ -586,7 +586,7 @@ pub async fn tick(
                 let resolve = |owner: &str, repo: &str| {
                     crate::worktree::git_https_remote(&cfg.api_base, owner, repo)
                 };
-                // #337 Phase 2 resolver seam: maps the fork's `owner/repo` to
+                // Resolver seam: maps the fork's `owner/repo` to
                 // the fork's git URL for the quarantine fetch via the
                 // GitHub REST `repos/{owner}/{repo}` lookup
                 // (clone_url). `None` (404/5xx/parse) skips the row
@@ -639,8 +639,8 @@ pub async fn tick(
                         pr_step_error = Some(err);
                     }
                 }
-                // 5.55. Trusted-comment re-review listener (issue #335,
-                //      DAR §17): a `/caduceus review` comment from an
+                // 5.55. Trusted-comment re-review listener:
+                // a `/caduceus review` comment from an
                 //      allowlisted author enqueues an explicit
                 //      re-review of the current head SHA. Runs only
                 //      when discovery itself succeeded — a
@@ -693,11 +693,11 @@ pub async fn tick(
         }
     }
 
-    // 5.6. Review publication finalization poll (issue #310, DAR
-    //      §9.1): resume-safe FSM for the sticky PR comment. Runs only
+    // 5.6. Review publication finalization poll:
+    // resume-safe FSM for the sticky PR comment. Runs only
     //      when `auto_review.enabled` (and not in dry run), after PR
     //      discovery. Per-entry failures are logged + counted inside
-    //      the poll (isolation mirrors #312); the tick NEVER returns
+    //      the poll (isolation mirrors); the tick NEVER returns
     //      early — the drain below always runs.
     if ar_enabled && !cfg.dry_run {
         match review_store_open {
@@ -745,7 +745,7 @@ pub async fn tick(
     // keeps `in_flight <= worker_parallelism`; (d) `run_claim` is
     // spawned into a `JoinSet` that owns its own `_admit: Admission`
     // (RAII on drop), preserving the per-task admission lifetime
-    // contract from #91 / PR #104; (e) when the JoinSet reaches
+    // contract /; (e) when the JoinSet reaches
     // `worker_parallelism`, `join_next` is awaited and the result is
     // folded into the outer `http_status` / `last_error`. The loop
     // drains until `acquire_next` returns `None`; a final drain loop
@@ -766,9 +766,9 @@ pub async fn tick(
     let mut http_status: Option<u16> = pr_step_error.as_ref().and_then(extract_http_status);
     let mut last_error: Option<CaduceusError> = pr_step_error;
     let worker_parallelism = cfg.worker_parallelism.max(1) as usize;
-    // Per-tick claim cap (issue #108): bounds how many queue entries
+    // Per-tick claim cap: bounds how many queue entries
     // one tick will claim before returning. 0 == unbounded (the
-    // pre-#108 drain-the-queue behavior). The cap only stops claiming
+    // earlier drain-the-queue behavior). The cap only stops claiming
     // new entries; the JoinSet drain below still runs to completion.
     let max_issues_per_tick = cfg.max_issues_per_tick;
     let mut processed: u32 = 0;
@@ -795,7 +795,7 @@ pub async fn tick(
         // Count the claim immediately: circuit-blocked and
         // pool-saturated entries are requeued via `continue 'dispatch`
         // below, but they still consume quota so a flood of blocked
-        // entries cannot starve real work (issue #108).
+        // entries cannot starve real work.
         processed += 1;
 
         // 6.2. Circuit-breaker probe (inlined from the prior
@@ -850,7 +850,7 @@ pub async fn tick(
         //      dispatch loop pulls a new claim. The lease store
         //      wired into the pool at construction promotes the
         //      "one worker per repo" contract from process-local
-        //      to host-wide (issue #106 / SCHED-001).
+        //      to host-wide (/ SCHED-001).
         let admit = match pool.admit(&format!("repo:{repo_key}"), &repo_key).await {
             Ok(a) => a,
             Err(err) => {
@@ -953,7 +953,7 @@ pub async fn tick(
         }
     }
 
-    // 6.5a. Review-claim drain (issue #339, D3 Option 1 — strict
+    // 6.5a. Review-claim drain (D3 Option 1 — strict
     //      phase order): after the issue drain, claim eligible review
     //      entries through the SAME worker pool (`pool.admit` — never
     //      bypassed) and SAME JoinSet, counting against
@@ -968,7 +968,7 @@ pub async fn tick(
         let max_reviews_per_tick = cfg.max_reviews_per_tick;
         let review_runner = services.git.runner().clone();
         // The review claim derives the git remote exactly like the
-        // discovery step (DAR §6.3): from `cfg.api_base` (mirror of
+        // discovery step: from `cfg.api_base` (mirror of
         // the 5.5 resolver). Tests drive the seam directly with a
         // file:// resolver.
         let resolve_remote: RemoteResolver = {
@@ -980,9 +980,9 @@ pub async fn tick(
         let mut processed_review: u32 = 0;
 
         'review_dispatch: loop {
-            // Per-tick review claim cap (DAR §5, #312): bounds how
+            // Per-tick review claim cap: bounds how
             // many review entries one tick will claim. 0 ==
-            // unbounded, mirroring `max_issues_per_tick` (#108).
+            // unbounded, mirroring `max_issues_per_tick`.
             if max_reviews_per_tick != 0 && processed_review >= max_reviews_per_tick {
                 break 'review_dispatch;
             }
@@ -1107,7 +1107,7 @@ pub async fn tick(
                     &mut task_http_status,
                     // The Admission RAII guard rides into the task so
                     // the pool permit is held for the worker's full
-                    // lifetime (per-task admission contract from #91).
+                    // lifetime (per-task admission contract).
                     admit,
                     resolve_remote_for_task,
                 )
@@ -1147,7 +1147,7 @@ pub async fn tick(
             }
         }
 
-        // 6.5b. Quarantine orphan sweep (issue #337, Phase 2): the
+        // 6.5b. Quarantine orphan sweep: the
         //      crash-recovery backstop for per-PR fork-quarantine
         //      clones. A clone whose review queue key
         //      (`owner/repo#pr@head_sha`) is not in any queued or

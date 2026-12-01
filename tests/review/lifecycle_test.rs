@@ -1,4 +1,4 @@
-//! E2E PR lifecycle integration test (issue #322, DAR §15
+//! E2E PR lifecycle integration test (
 //! "End-to-end" row).
 //!
 //! ONE full-lifecycle test, NO STUBS: discovery → queue → review
@@ -16,7 +16,7 @@
 //! `self_exe = current_exe()` assumption cannot hold inside a test
 //! binary — see the harness module docs for the deviation).
 //!
-//! Acceptance criteria (issue #322):
+//! Acceptance criteria:
 //! 1. Lifecycle green end-to-end with no stubs, both backends.
 //! 2. Exactly one sticky comment across both revisions; two history
 //!    rows.
@@ -98,7 +98,7 @@ async fn run_lifecycle(backend: Backend) -> LifecycleHarness {
     h.mount_comment_get(STICKY_COMMENT_ID).await;
     h.mount_comment_patch(STICKY_COMMENT_ID).await;
 
-    // Phase 1 — discovery admits gen 1 (head = mid).
+    // Discovery admits gen 1 (head = mid).
     h.mount_pulls(&h.mid_sha).await;
     let stats = h.drive_discovery().await;
     assert_eq!(stats.admitted, 1, "gen 1 admitted on the first poll");
@@ -111,7 +111,7 @@ async fn run_lifecycle(backend: Backend) -> LifecycleHarness {
         "DAR §2.2 merge base persisted at admission"
     );
 
-    // Phase 2 — claim + real worker run → FAIL verdict.
+    // Claim + real worker run → FAIL verdict.
     let outcome = h.drive_claim("run-1", "fail").await;
     assert_eq!(outcome, TickOutcome::Processed, "FAIL run processes");
     harness::assert_history(&h.store, &repo, &[("run-1", 1, &h.mid_sha, "fail")]);
@@ -200,9 +200,7 @@ async fn lifecycle_sqlite() {
     drop(h);
 }
 
-// ---------------------------------------------------------------------------
-// Out-of-order completion (DAR §9.4): B completes before A
-// ---------------------------------------------------------------------------
+// Out-of-order completion: B completes before A
 
 /// B (gen 2) completes before A (gen 1): the sticky comment shows B;
 /// A persists to history only, and A's publication is suppressed with
@@ -230,7 +228,7 @@ async fn lifecycle_out_of_order() {
         );
 
         // Claim both (FIFO: A first, then B), then complete B BEFORE A
-        // — the durable rows are the finalizer's only input (DAR §9.1).
+        // — the durable rows are the finalizer's only input.
         let claimed_a = h
             .store
             .acquire_next_review("run-a", std::process::id(), chrono::Utc::now())
@@ -281,7 +279,7 @@ async fn lifecycle_out_of_order() {
         assert_eq!(h.gh.counts().patch, 0);
 
         // Direct guard test: a stale DueFinalization (gen 1 while the
-        // state is gen 2) is suppressed and emits the §9.4 event.
+        // state is gen 2) is suppressed and emits the event.
         let capture = h.cfg.state_dir.join("events.log");
         let file = fs::OpenOptions::new()
             .create(true)
@@ -408,7 +406,7 @@ async fn lifecycle_publish_failure_resume() {
 
         // Resume: the endpoint recovers, the backoff elapsed, and the
         // finalizer publishes the SAME durable result — the worker is
-        // NEVER re-run (DAR §9.1: publication is presentation only).
+        // NEVER re-run (publication is presentation only).
         h.mount_comment_create_resume(STICKY_COMMENT_ID).await;
         let next_attempt_at = s.next_publish_at.expect("next publish at");
         let now = next_attempt_at + chrono::Duration::seconds(1);

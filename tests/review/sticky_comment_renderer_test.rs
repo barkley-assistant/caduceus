@@ -1,4 +1,4 @@
-//! Sticky-comment renderer tests (issue #308, DAR §9.2, §10.3).
+//! Sticky-comment renderer tests.
 //!
 //! Coverage:
 //!
@@ -9,7 +9,7 @@
 //!   severity = persisted order.
 //! - Overflow properties (AC2): under cap, marker present, verdict
 //!   header present, truncation note present; never front-truncated.
-//! - Adversarial: one huge finding, 100 findings at the #305 caps, a
+//! - Adversarial: one huge finding, 100 findings at the caps, a
 //!   finding body containing the marker literal, multi-byte UTF-8
 //!   summary truncation.
 
@@ -198,7 +198,7 @@ fn finding_template_renders_path_line_and_remediation() {
 #[test]
 fn truncation_notice_present_when_findings_dropped() {
     // 200 findings, each at the 16 KiB body cap — the renderer must
-    // drop most of them (and, via the #305 validator, 200 findings
+    // drop most of them (and, via the validator, 200 findings
     // would be rejected upstream anyway; the renderer still guards).
     let big = "x".repeat(16 * 1024);
     let findings: Vec<Finding> = (0..200)
@@ -238,9 +238,7 @@ fn overflow_properties_hold_for_many_findings() {
     assert_eq!(body, again, "truncated re-render is byte-identical");
 }
 
-// -----------------------------------------------------------------------
-// Adversarial (DAR §10.3)
-// -----------------------------------------------------------------------
+// Adversarial
 
 #[test]
 fn one_huge_finding_fits_second_is_dropped() {
@@ -301,7 +299,7 @@ fn marker_literal_inside_finding_body_does_not_break_ownership() {
 
 #[test]
 fn huge_summary_tail_truncated_header_intact() {
-    // A summary at the 64 KiB #305 cap alone overflows the remaining
+    // A summary at the 64 KiB cap alone overflows the remaining
     // budget: the header must survive and the summary must be
     // tail-truncated (never front-truncated), at a char boundary.
     let summary = format!("Z{}Z", "s".repeat(64 * 1024));
@@ -341,9 +339,7 @@ fn empty_findings_render_is_compact_and_deterministic() {
     );
 }
 
-// -----------------------------------------------------------------------
-// Update banner (issue #393)
-// -----------------------------------------------------------------------
+// Update banner
 
 const SHA40: &str = "3b836a2391a4567890abcdef1234567890abcdef"; // 40 hex chars
 
@@ -445,10 +441,8 @@ fn banner_short_sha_is_twelve_chars_and_boundary_safe() {
     );
 }
 
-// -----------------------------------------------------------------------
-// Publication mode (issue #394) — generation-tagged markers + the
+// Publication mode — generation-tagged markers + the
 // mode-conditional banner
-// -----------------------------------------------------------------------
 
 #[test]
 fn fresh_render_carries_generation_tagged_marker_head_and_tail() {

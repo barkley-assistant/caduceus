@@ -393,7 +393,7 @@ pub(crate) async fn reap_one_stale_claim(
 
 /// Reap stale REVIEW claims and quarantine malformed/future-stamped
 /// ones. Sibling of [`reap_stale_claims`] for the review queue
-/// (issue #371): review claim files live under
+/// review claim files live under
 /// `<state_dir>/review-claims/` — deliberately separate from the
 /// issue `claims/` dir — so the issue reaper never parses a review
 /// body as an issue body. The liveness rule is identical
@@ -577,9 +577,9 @@ pub async fn reap_stale_review_claims(
 /// untouched (no retry-budget burn). For any other phase the claim
 /// is just residue — it is unlinked and the phase is left alone.
 ///
-/// No worktree teardown here (issue #371, Decision 4): review
+/// No worktree teardown here (Decision 4): review
 /// worktrees are reclaimed by the step-3.5 `gc_review_worktrees`
-/// sweep (#297/#299), so the reaper stays `&Config`-free.
+/// sweep, so the reaper stays `&Config`-free.
 async fn reap_one_stale_review_claim(
     claims_dir: &Path,
     claim_path: &Path,

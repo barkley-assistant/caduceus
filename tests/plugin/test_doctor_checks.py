@@ -251,15 +251,13 @@ def test_doctor_check_worktree_lock_held_lock(
     assert "held" in finding.detail.lower()
 
 
-# ---------------------------------------------------------------------------
-# _doctor_check_oci_identity (issue #244)
-# ---------------------------------------------------------------------------
+# _doctor_check_oci_identity
 
 
 class _FakeProc:
-    """Minimal subprocess.run result double."""
+    """Minimal ``_probe_oci_engine`` result double (``str`` stdout)."""
 
-    def __init__(self, returncode: int, stdout: bytes, stderr: bytes = b"") -> None:
+    def __init__(self, returncode: int, stdout: str, stderr: str = "") -> None:
         self.returncode = returncode
         self.stdout = stdout
         self.stderr = stderr
@@ -268,11 +266,14 @@ class _FakeProc:
 def _patch_engine_probe(
     adapter, monkeypatch: pytest.MonkeyPatch, docker, podman
 ) -> None:
-    """Patch ``subprocess.run`` so the named engine probe returns the
-    canned result and the other engine is reported missing (OSError)."""
+    """Patch ``_probe_oci_engine`` so the named engine probe returns the
+    canned result and the other engine is reported missing (OSError).
 
-    def _run(args, **kwargs):
-        binary = args[0]
+    Engines with a canned result (including failure/timeout doubles) count as
+    installed for the fail-closed ``_binary_on_path`` path.
+    """
+
+    def _probe(binary: str, args: list[str]):
         canned = {"docker": docker, "podman": podman}[binary]
         if canned is None:
             raise FileNotFoundError(binary)
@@ -280,7 +281,13 @@ def _patch_engine_probe(
             raise canned
         return canned
 
-    monkeypatch.setattr(adapter.subprocess, "run", _run)
+    present = {
+        name
+        for name, canned in (("docker", docker), ("podman", podman))
+        if canned is not None
+    }
+    monkeypatch.setattr(adapter, "_probe_oci_engine", _probe)
+    monkeypatch.setattr(adapter, "_binary_on_path", lambda name: name in present)
 
 
 def test_doctor_check_oci_identity_podman_rootless_ok(
@@ -291,7 +298,7 @@ def test_doctor_check_oci_identity_podman_rootless_ok(
         adapter,
         monkeypatch,
         docker=None,
-        podman=_FakeProc(0, b"true\n"),
+        podman=_FakeProc(0, "true\n"),
     )
     finding = adapter._doctor_check_oci_identity()
     assert finding.category == "host-capability-unavailable"
@@ -307,7 +314,7 @@ def test_doctor_check_oci_identity_podman_rootful_ok(
         adapter,
         monkeypatch,
         docker=None,
-        podman=_FakeProc(0, b"false\n"),
+        podman=_FakeProc(0, "false\n"),
     )
     finding = adapter._doctor_check_oci_identity()
     assert finding.status == "ok"
@@ -320,7 +327,7 @@ def test_doctor_check_oci_identity_docker_rootful_ok(
     _patch_engine_probe(
         adapter,
         monkeypatch,
-        docker=_FakeProc(0, b"[name=apparmor name=seccomp,profile=builtin]"),
+        docker=_FakeProc(0, "[name=apparmor name=seccomp,profile=builtin]"),
         podman=None,
     )
     finding = adapter._doctor_check_oci_identity()
@@ -335,7 +342,7 @@ def test_doctor_check_oci_identity_docker_rootless_ok(
     _patch_engine_probe(
         adapter,
         monkeypatch,
-        docker=_FakeProc(0, b"[name=rootless name=seccomp,profile=builtin]"),
+        docker=_FakeProc(0, "[name=rootless name=seccomp,profile=builtin]"),
         podman=None,
     )
     finding = adapter._doctor_check_oci_identity()
@@ -351,7 +358,7 @@ def test_doctor_check_oci_identity_rootful_userns_remap_fails(
     _patch_engine_probe(
         adapter,
         monkeypatch,
-        docker=_FakeProc(0, b"[name=userns-remap,value=default]"),
+        docker=_FakeProc(0, "[name=userns-remap,value=default]"),
         podman=None,
     )
     finding = adapter._doctor_check_oci_identity()
@@ -367,7 +374,7 @@ def test_doctor_check_oci_identity_unparseable_fails(
     _patch_engine_probe(
         adapter,
         monkeypatch,
-        docker=_FakeProc(0, b"not-a-security-options-list"),
+        docker=_FakeProc(0, "not-a-security-options-list"),
         podman=None,
     )
     finding = adapter._doctor_check_oci_identity()
@@ -382,7 +389,7 @@ def test_doctor_check_oci_identity_probe_failure_fails(
     _patch_engine_probe(
         adapter,
         monkeypatch,
-        docker=_FakeProc(1, b"", stderr=b"Cannot connect to the Docker daemon"),
+        docker=_FakeProc(1, "", stderr="Cannot connect to the Docker daemon"),
         podman=None,
     )
     finding = adapter._doctor_check_oci_identity()

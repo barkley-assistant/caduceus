@@ -1,7 +1,7 @@
-//! Shared harness for the E2E PR lifecycle test (issue #322, DAR §15
+//! Shared harness for the E2E PR lifecycle test (
 //! "End-to-end" row).
 //!
-//! No-stub harness (plan D1): a wiremock fake GitHub API, a real local
+//! No-stub harness: a wiremock fake GitHub API, a real local
 //! bare git remote, the real daemon dispatch/finalizer/store code, and
 //! the REAL `review_harness.py` worker running as a real subprocess
 //! under the REAL `caduceus __worker-supervisor` supervision protocol.
@@ -17,12 +17,12 @@
 //! `review_harness.py` subprocess all run for real.
 //!
 //! `FAKE_REVIEW_RESULT` is delivered to the harness via the worker
-//! command argv (`env FAKE_REVIEW_RESULT=<kind> python3 ...`): the
+//! command argv (`env FAKE_REVIEW_RESULT=<kind> python3...`): the
 //! production supervisor builds the worker env with an EMPTY
 //! allowlist (`src/main.rs` `run_supervisor_mode`), so a
 //! `worker_env_allowlist` entry would be dropped by `env_clear()`.
 //! The `env` argv is not a stub — `review_harness.py` still runs as a
-//! real subprocess and still asserts the real prompt's §1–§6 order
+//! real subprocess and still asserts the real prompt's order
 //! and schema version before writing the real result file.
 
 // Shared harness module: different consumers use different subsets
@@ -50,7 +50,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::fixtures::{tempdir, MockGitHub, ReleaseBinary};
 
-/// The PR number every wire row uses (mirrors the #327 fixtures).
+/// The PR number every wire row uses (mirrors the fixtures).
 pub const PR: u64 = 7;
 /// The sticky comment id the mock returns for a successful create.
 pub const STICKY_COMMENT_ID: u64 = 4242;
@@ -138,7 +138,7 @@ fn init_bare_remote_with_feature(path: &std::path::Path) -> (String, String, Str
     (commit_a, commit_b, commit_c)
 }
 
-/// The fork remote (issue #337 Phase 2): a bare clone of the base
+/// The fork remote: a bare clone of the base
 /// remote. It can serve the fork PR's head SHA (the fork's objects)
 /// while the base repo stays the trusted origin the quarantine
 /// clones from.
@@ -178,7 +178,7 @@ fn pr_wire_row(base_sha: &str, head_sha: &str) -> serde_json::Value {
     })
 }
 
-/// A FORK `/pulls` row (issue #337 Phase 2): the base repo is the
+/// A FORK `/pulls` row: the base repo is the
 /// trusted `owner/r`; the head repo is the attacker-controlled
 /// `forkuser/r` fork carrying the PR head SHA.
 fn fork_pr_wire_row(base_sha: &str, head_sha: &str) -> serde_json::Value {
@@ -252,7 +252,7 @@ pub struct LifecycleHarness {
     pub runner: GitRunner,
     pub services: Services,
     pub remote_dir: PathBuf,
-    /// The fork remote (issue #337 Phase 2): a bare clone of the base
+    /// The fork remote: a bare clone of the base
     /// remote serving the fork PR head SHA under `forkuser/r`.
     pub fork_dir: PathBuf,
     /// Real fixture SHAs: base (A, on main), mid (B, feature~1 — the
@@ -273,7 +273,7 @@ impl LifecycleHarness {
         let remote_dir = root.join("origin.git");
         let (base_sha, mid_sha, tip_sha) = init_bare_remote_with_feature(&remote_dir);
 
-        // The fork remote (issue #337 Phase 2): a bare clone of the
+        // The fork remote: a bare clone of the
         // base so it can serve the fork PR head SHA, while the base
         // repo stays the trusted origin the quarantine clones from.
         let fork_dir = root.join("fork.git");
@@ -382,7 +382,7 @@ impl LifecycleHarness {
         format!("file://{}", self.remote_dir.display())
     }
 
-    /// The fork remote's `file://` URL (issue #337 Phase 2) — the
+    /// The fork remote's `file://` URL — the
     /// URL the fork-URL resolver returns for `forkuser/r`.
     pub fn fork_url(&self) -> String {
         format!("file://{}", self.fork_dir.display())
@@ -404,7 +404,7 @@ impl LifecycleHarness {
     }
 
     /// Mount `/repos/owner/r/pulls` to serve one open FORK PR (head
-    /// repo `forkuser/r`, issue #337 Phase 2).
+    /// repo `forkuser/r`).
     pub async fn mount_pulls_fork(&self, head_sha: &str) {
         self.gh
             .mount(
@@ -519,7 +519,7 @@ impl LifecycleHarness {
 
     // --- phase drivers (the D2 seams) ---------------------------------------
 
-    /// Phase 1/4: discovery + admission via `poll_review_step_for_tests`.
+    /// Step 1/4: discovery + admission via `poll_review_step_for_tests`.
     pub async fn drive_discovery(
         &self,
     ) -> caduceus::daemon::tick::review_discovery::ReviewDiscoveryStats {
@@ -540,7 +540,7 @@ impl LifecycleHarness {
         .expect("discovery step succeeds")
     }
 
-    /// Fork discovery + admission (issue #337 Phase 2): the same step
+    /// Fork discovery + admission: the same step
     /// driven with the quarantine resolvers — the base remote for the
     /// trusted-origin clone and the REAL GitHub REST
     /// `repos/{owner}/{repo}` lookup (via the wiremock mount) for the
@@ -577,7 +577,7 @@ impl LifecycleHarness {
         .expect("fork discovery step succeeds")
     }
 
-    /// Phase 2/5: claim + full dispatch through the real supervisor +
+    /// Step 2/5: claim + full dispatch through the real supervisor +
     /// `review_harness.py` subprocess. Returns the tick outcome and
     /// the run id used for the history-row assertions.
     pub async fn drive_claim(&self, run_id: &str, kind: &str) -> TickOutcome {
@@ -718,7 +718,7 @@ pub fn assert_history(
 
 /// A validator-correct fabricated `ReviewResult` document for the
 /// given verdict (the finalizer is history-driven; the row is the
-/// durable result, DAR §9.1).
+/// durable result).
 pub fn fabricated_row(
     repository: &RepositoryId,
     run_id: &str,

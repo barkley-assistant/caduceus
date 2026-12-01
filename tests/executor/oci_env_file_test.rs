@@ -1,5 +1,5 @@
 //! Env-file transport tests for the frozen OCI worker-env contract
-//! (issue #249; spec "Env-file security and lifecycle", design D5).
+//! (spec "Env-file security and lifecycle").
 //!
 //! Pinned invariants:
 //!
@@ -46,9 +46,7 @@ fn env_map(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// Location: daemon-private run dir, never shared temp_dir (design D5)
-// ---------------------------------------------------------------------------
+// Location: daemon-private run dir, never shared temp_dir
 
 #[test]
 fn file_lives_in_the_run_dir_not_temp_dir() {
@@ -75,7 +73,7 @@ fn file_lives_in_the_run_dir_not_temp_dir() {
         file_name.starts_with("caduceus_env_") && file_name.ends_with(".env"),
         "file name must match caduceus_env_<random>.env, got: {file_name}"
     );
-    // The run dir was created mode 0700 (design D5).
+    // The run dir was created mode 0700.
     let dir_meta = std::fs::metadata(&run_dir).expect("run dir metadata");
     assert_eq!(
         dir_meta.permissions().mode() & 0o777,
@@ -174,9 +172,7 @@ fn exhausted_mint_fails_with_typed_error() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Byte layout: sorted KEY=VALUE lines (design D5)
-// ---------------------------------------------------------------------------
+// Byte layout: sorted KEY=VALUE lines
 
 #[test]
 fn bytes_are_exact_sorted_lines_with_trailing_newline() {

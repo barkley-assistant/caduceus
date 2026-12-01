@@ -170,9 +170,13 @@ the state directory.
 
 ## migrate-state --to-sqlite [--dry-run]
 
-Migrate the JSON queue into the SQLite state store and flip `state_backend` to
-`sqlite` in the operator's config. The JSON file is preserved alongside the
-SQLite store; rollback is config-side.
+Migrate the JSON issue queue, `state_meta.json`, and Auto Review sidecars
+(`review_queue.json`, `review_state.json`, `review_history.json`,
+`review_ci_rejections.json`) into the SQLite state store and flip
+`state_backend` to `sqlite` in the operator's config. JSON files are preserved
+alongside the SQLite store; rollback is config-side. Review tables that already
+contain rows are skipped so a later re-run cannot overwrite newer SQLite data
+from leftover JSON backups. `review-claims/` stays on disk for both backends.
 
 `--from` and `--to-sqlite` are mutually exclusive; one is required.
 

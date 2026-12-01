@@ -1,9 +1,9 @@
-//! Fork gate routing tests (issue #337, Phase 2).
+//! Fork gate routing tests.
 //!
 //! Proves the routing contract at `classify_discovery_row`'s fork-gate
 //! arm and at the discovery emit site:
 //!
-//! - a denied fork keeps the Phase-1 `RowAction::SkipFork` and the
+//! - a denied fork keeps the `RowAction::SkipFork` and the
 //!   exact `review_skipped_fork_unsupported` event payload
 //!   (byte-for-byte regression);
 //! - an ALLOWED fork (its slug in `auto_review.fork_policy.
@@ -167,7 +167,7 @@ fn same_repo_row_never_admit_fork() {
 fn missing_head_repo_never_admit_fork() {
     // Deleted head branch: `head.repo: null` (HeadRepoMissing). Even
     // with the slug allowed, there is no fork identity to resolve —
-    // the row keeps the Phase-1 skip with `head_repo: None`.
+    // the row keeps the skip with `head_repo: None`.
     let row = pr_row(None, Some("owner/r"));
     let row: caduceus::github::pr::PullRequestDetail =
         serde_json::from_value(row).expect("row parses");
@@ -179,10 +179,8 @@ fn missing_head_repo_never_admit_fork() {
     );
 }
 
-// ---------------------------------------------------------------------------
 // Emit-site regression (serial: the traced callsite is cached
-// process-wide — the #167 finding)
-// ---------------------------------------------------------------------------
+// process-wide — the finding)
 
 /// Capture JSON tracing lines emitted while `body` runs.
 fn capture_events<F: FnOnce()>(body: F) -> Vec<serde_json::Value> {
@@ -206,7 +204,7 @@ fn capture_events<F: FnOnce()>(body: F) -> Vec<serde_json::Value> {
         .collect()
 }
 
-/// The fork-skip event fields as emitted today (Phase-1 contract).
+/// The fork-skip event fields as emitted today (default contract).
 fn phase1_skip_fields() -> serde_json::Value {
     let events = capture_events(|| {
         emit_fork_gate_skip("owner/r", 7, Some("forkuser/r"));
@@ -267,10 +265,10 @@ fn denied_fork_emit_payload_matches_phase1() {
     assert_eq!(stats.skipped_fork, 1, "the denied fork skips exactly once");
     assert_eq!(stats.admitted, 0, "a denied fork is never admitted");
 
-    // The payload must be byte-for-byte the Phase-1 emit: the same
+    // The payload must be byte-for-byte the emit: the same
     // `emit_fork_gate_skip(owner/r, 7, Some(forkuser/r))` call with
     // the same fields. Compare the `fields` objects from a direct
-    // Phase-1 emit and from the real poll run.
+    // Emit and from the real poll run.
     let expected = phase1_skip_fields();
     let events = capture_events(|| {
         let runtime = tokio::runtime::Runtime::new().expect("tokio runtime");

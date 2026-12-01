@@ -509,7 +509,7 @@ pub fn build_supervisor_command(
         crate::executor::WorkTarget::PullRequest(pr) => {
             // PR-target argv: one `--pr-target-json` flag after
             // `--run-id`; no `--issue` / issue-shaped flags, no
-            // synthetic branch (DAR §6.1).
+            // synthetic branch.
             let pr_json = serde_json::to_string(pr).expect("serialize pr target");
             cmd.arg("--pr-target-json").arg(pr_json);
             cmd.arg("--context-json").arg(context_json);

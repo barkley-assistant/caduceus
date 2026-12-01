@@ -1,4 +1,4 @@
-//! Retry behavior for failed-run worktrees (issue #177).
+//! Retry behavior for failed-run worktrees.
 //!
 //! * A prior attempt of the same issue is detected by its branch
 //!   prefix (`automation/issue-<N>-*`) and is archived/removed/recreated

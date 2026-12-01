@@ -28,14 +28,14 @@ pub struct Heartbeat {
     pub updated_at: DateTime<Utc>,
     /// [`crate::executor::WorkTarget::display()`] — `owner/repo#N` for
     /// issue runs, `owner/repo#pr/N` for PR review runs. A string so
-    /// the heartbeat envelope is target-neutral (DAR §6.1).
+    /// the heartbeat envelope is target-neutral.
     pub target: String,
     pub transcript_path: PathBuf,
 }
 
 /// File-format version the supervisor writes. The second
 /// versioned shape: v1 carried `issue_key: IssueKey`; v2 carries
-/// the target-neutral `target: String` (DAR §6.1). Older
+/// the target-neutral `target: String`. Older
 /// unversioned timestamp-only heartbeats are not recognised by
 /// `status` and are surfaced as `HeartbeatParseError::Malformed`
 /// so the operator can investigate.

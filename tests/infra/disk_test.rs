@@ -1,4 +1,4 @@
-//! Unit tests for the host disk-pressure watchdog (issue #245):
+//! Unit tests for the host disk-pressure watchdog:
 //! pure transition math across same/multi-device layouts, statvfs
 //! sampling with device-ID dedup, and guard behavior (breach refusal,
 //! hysteresis recovery, disabled no-op).

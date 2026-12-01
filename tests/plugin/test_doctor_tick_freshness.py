@@ -1,4 +1,4 @@
-"""Tick-freshness check tests (issue #414, AC-2).
+"""Tick-freshness check tests (AC-2).
 
 The check reads ``last_tick_started`` from the binary's
 ``caduceus status --json`` envelope and ages it against the registered
@@ -167,7 +167,7 @@ def test_tick_freshness_null_is_warn(
     capsys: pytest.CaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``last_tick_started: null`` means "never ticked": advisory (D6)."""
+    """``last_tick_started: null`` means "never ticked": advisory."""
     _stub_status(adapter, monkeypatch, stdout=_status_stdout(None))
 
     rc = adapter._cli_doctor()
@@ -187,7 +187,7 @@ def test_tick_freshness_no_state_is_warn(
     capsys: pytest.CaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """exit 2 + ``no_state`` is a fresh install, not a defect (D6)."""
+    """exit 2 + ``no_state`` is a fresh install, not a defect."""
     _stub_status(
         adapter,
         monkeypatch,
@@ -212,7 +212,7 @@ def test_tick_freshness_corrupt_is_warn(
     capsys: pytest.CaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """exit 1 + ``corrupt_state`` is advisory; state health is checked elsewhere (D6)."""
+    """exit 1 + ``corrupt_state`` is advisory; state health is checked elsewhere."""
     _stub_status(
         adapter,
         monkeypatch,

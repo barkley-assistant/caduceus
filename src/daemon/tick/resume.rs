@@ -203,7 +203,7 @@ pub(crate) async fn run_resume_finalization(
     // read the archived worker result through the canonical parser so the
     // same read-side invariants (O_NOFOLLOW, size cap, field validation)
     // and the `WorkerStatus::Failure` retry contract apply as on the
-    // fresh path (issue #118). Bypassing them let a malformed or
+    // fresh path. Bypassing them let a malformed or
     // failure-status archived result silently finalize.
     let result_path = resume_checkpoint.result_path.clone();
     let worker_result = match crate::worker::parse_result_file(&result_path, &ctx.issue.key) {
@@ -456,7 +456,7 @@ pub(crate) async fn run_resume_finalization(
             checkpoint(&conn, &ctx.run_id, AwaitingReview, None)?;
         }
         // InvestigationCommented / InvestigationReady resume arms were
-        // removed in N+1 (issue #331): the reconcile pass terminates
+        // removed in v2.0.0: the reconcile pass terminates
         // every non-terminal Investigation row at store open, so no
         // entry can arrive here carrying an investigation stage. The
         // variants are RETAINED on `FinalizationStage` (parse compat
@@ -466,7 +466,7 @@ pub(crate) async fn run_resume_finalization(
             return Err(CaduceusError::Queue {
                 context: "resume",
                 stderr: format!(
-                    "investigation finalization was removed in N+1 (#331); entry {} \
+                    "investigation finalization was removed in v2.0.0 (#331); entry {} \
                      carries a legacy {:?} checkpoint",
                     ctx.issue.key.display_key(),
                     resume_stage
@@ -479,13 +479,13 @@ pub(crate) async fn run_resume_finalization(
     // the no-op Done arm) must leave the entry in AwaitingReview —
     // the merge poller owns the AwaitingReview -> Done transition.
     // Resume must not call finish_success() here, which would mark an
-    // unmerged PR Done (issue #118 audit).
+    // unmerged PR Done (audit).
     guard.finish_awaiting_review().await?;
     Ok(TickOutcome::Processed)
 }
 
 /// Runs code finalization following the durable-checkpoint pattern.
-/// (The investigation analogue was removed in N+1, issue #331.)
+/// (The investigation analogue was removed in v2.0.0.)
 ///
 /// The `ResultValidated`, `Committed`, and `Pushed` checkpoints are
 /// persisted (SQLite then queue) *before* the next external effect, and

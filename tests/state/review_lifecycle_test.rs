@@ -6,9 +6,9 @@
 //!   documented contract message.
 //! - **4.3-AC-03** — `route_to_needs_attention` transitions an
 //!   `AwaitingReview` entry to `NeedsAttention`.
-//! - **4.3-AC-04** — `reprocess_entry` refuses to operate on an
+//! - — `reprocess_entry` refuses to operate on an
 //!   `AwaitingReview` entry.
-//! - **4.3-AC-05** — `AwaitingReview` phase round-trips through
+//! - — `AwaitingReview` phase round-trips through
 //!   serialization correctly.
 
 use caduceus::state::queue::{
@@ -142,7 +142,7 @@ fn route_to_needs_attention_from_awaiting_review() {
     );
 }
 
-// 4.3-AC-04: reprocess_entry refuses AwaitingReview entries
+// reprocess_entry refuses AwaitingReview entries
 
 #[test]
 fn reprocess_entry_refuses_awaiting_review() {
@@ -164,7 +164,7 @@ fn reprocess_entry_refuses_awaiting_review() {
     );
 }
 
-// 4.3-AC-05: AwaitingReview phase round-trips through serialization
+// AwaitingReview phase round-trips through serialization
 
 #[test]
 fn awaiting_review_phase_serializes_and_deserializes() {

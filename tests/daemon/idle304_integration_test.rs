@@ -4,8 +4,8 @@
 //! The Idle304 path in the tick controller depends on this; the
 //! controller tests in `tests/daemon/tick_test.rs` verify the
 //! decision logic, and this test verifies the poll layer produces
-//! the correct signal. (The two-poll merge was removed in N+1,
-//! issue #331 — there is a single code-label poll now.)
+//! the correct signal. (The two-poll merge was removed in v2.0.0,
+//! — there is a single code-label poll now.)
 
 use caduceus::config::Config;
 use caduceus::github::{Client, HttpCache};

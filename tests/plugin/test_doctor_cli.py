@@ -28,7 +28,7 @@ from tests.plugin._helpers import _stub_cron_runtime
 def test_doctor_exit_0_when_all_healthy(
     adapter, install_with_fake_binary: Path, isolated_hermes_home: Path, monkeypatch, capsys
 ) -> None:
-    """_cli_doctor returns 0 when all checks pass (AC-06)."""
+    """_cli_doctor returns 0 when all checks pass."""
     from caduceus import _runtime
 
     # Set up healthy environment: binary exists, bridge is executable,
@@ -43,7 +43,7 @@ def test_doctor_exit_0_when_all_healthy(
     _stub_cron_runtime(adapter, registry)
 
     # The shared fake binary has no `doctor` arm, so stub the chained
-    # calls: a READY OCI report and a one-minute-old tick (issue #414).
+    # calls: a READY OCI report and a one-minute-old tick.
     recent = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
     doctor_json = json.dumps(
         {
@@ -78,7 +78,7 @@ def test_doctor_exit_0_when_all_healthy(
 def test_doctor_exit_1_for_config_defect(
     adapter, install_with_fake_binary: Path, isolated_hermes_home: Path
 ) -> None:
-    """_cli_doctor returns 1 for config-incomplete or daemon-defect (AC-08)."""
+    """_cli_doctor returns 1 for config-incomplete or daemon-defect."""
     from caduceus import _runtime
 
     # Binary present, bridge executable, cron works — but provider secret
@@ -116,7 +116,7 @@ def test_doctor_exit_1_for_config_defect(
 def test_doctor_exit_2_for_missing_binary(
     adapter, isolated_hermes_home: Path
 ) -> None:
-    """_cli_doctor returns 2 for host-capability-unavailable (AC-11)."""
+    """_cli_doctor returns 2 for host-capability-unavailable."""
     from caduceus import _runtime
 
     # No binary installed — exit 2.
@@ -134,7 +134,7 @@ def test_doctor_exit_2_for_missing_binary(
 def test_doctor_exit_2_takes_precedence_over_exit_1(
     adapter, isolated_hermes_home: Path
 ) -> None:
-    """When both exit-1 and exit-2 failures exist, exit 2 wins (design #9)."""
+    """When both exit-1 and exit-2 failures exist, exit 2 wins (design)."""
     from caduceus import _runtime
 
     # Binary missing (exit 2) AND config defect (exit 1) — exit 2 wins.
@@ -164,7 +164,7 @@ def test_doctor_exit_2_takes_precedence_over_exit_1(
 def test_doctor_prints_operator_finding(
     adapter, install_with_fake_binary: Path, isolated_hermes_home: Path, capsys: pytest.CaptureFixture, monkeypatch
 ) -> None:
-    """_cli_doctor prints each finding on one operator-readable line (AC-07)."""
+    """_cli_doctor prints each finding on one operator-readable line."""
     from caduceus import _runtime
 
     monkeypatch.setenv("CADUCEUS_GITHUB_TOKEN", "ghp_test-secret-configured")
@@ -354,9 +354,7 @@ def test_doctor_exit_1_when_worktree_lock_stale(
     assert rc == 1
 
 
-# ---------------------------------------------------------------------------
-# ``hermes caduceus doctor --json`` (issue #417)
-# ---------------------------------------------------------------------------
+# ``hermes caduceus doctor --json``
 
 
 def _healthy_install(adapter, isolated_hermes_home: Path, monkeypatch) -> None:
@@ -529,7 +527,7 @@ def test_doctor_cli_dispatches_json_flag(
     adapter, install_with_fake_binary: Path, isolated_hermes_home: Path,
     monkeypatch, fake_ctx: FakePluginContext, capsys: pytest.CaptureFixture,
 ) -> None:
-    """``hermes caduceus doctor --json`` reaches the JSON path (issue #417).
+    """``hermes caduceus doctor --json`` reaches the JSON path.
 
     The flag-to-handler wiring is what this pins: the human path stays the
     default when the flag is absent.

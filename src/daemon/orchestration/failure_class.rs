@@ -147,14 +147,14 @@ pub fn classify_error(err: &CaduceusError) -> FailureClass {
         CaduceusError::GitHubApi { .. } => FailureClass::Infrastructure,
         CaduceusError::Git { .. } => FailureClass::Infrastructure,
         // Unavailable head SHA: a remote-side condition that resolves
-        // itself (the successor SHA is admitted by the next poll,
-        // DAR §8.1) — classified as infrastructure so it does not
-        // count against the worker retry budget. #339 owns the actual
-        // skip routing and matches on the variant before this default.
+        // itself (the successor SHA is admitted by the next poll) —
+        // classified as infrastructure so it does not
+        // count against the worker retry budget. The skip routing
+        // matches on the variant before this default.
         CaduceusError::HeadShaUnavailable { .. } => FailureClass::Infrastructure,
         // Gone review target (PR 404 / closed-unmerged between
         // admission and claim): self-resolving or permanently moot —
-        // the #339 fourth route matches on the variant before this
+        // the fourth route matches on the variant before this
         // default and skips; the class keeps it off the retry budget.
         CaduceusError::ReviewGone { .. } => FailureClass::Infrastructure,
         CaduceusError::Push { .. } => FailureClass::Infrastructure,
@@ -220,8 +220,7 @@ pub fn classify_error(err: &CaduceusError) -> FailureClass {
         CaduceusError::OciRemoveFailed { .. } => FailureClass::Infrastructure,
         // Host disk pressure is a transient host condition — the
         // run is refused before any container exists and retried
-        // after the reserve recovers; not worker-attributable
-        // (issue #245).
+        // after the reserve recovers; not worker-attributable.
         CaduceusError::OciDiskPressure { .. } => FailureClass::Infrastructure,
         CaduceusError::OciReadinessUnavailable { .. } => FailureClass::Infrastructure,
         CaduceusError::OciUndeclaredMount { .. } => FailureClass::Worker,
@@ -236,11 +235,11 @@ pub fn classify_error(err: &CaduceusError) -> FailureClass {
         // content-shape failures are worker-attributable.
         CaduceusError::Other(_) => FailureClass::Worker,
         // Unknown review-typed schema_version on a worker result: the
-        // document did not execute — worker-attributable (DAR §8; the
-        // wire into ExecutionStatus is #305's).
+        // document did not execute — worker-attributable (the
+        // wire into ExecutionStatus is).
         CaduceusError::ReviewSchemaVersion { .. } => FailureClass::Worker,
         // Review worker mutated tracked files or a daemon control file
-        // (DAR §10.1/§10.2). Terminal (DAR §8.1): retry cannot fix a
+        //. Terminal: retry cannot fix a
         // contract violation; the entry routes to NeedsAttention with
         // the archived worktree as the recovery hint. Never counts
         // against the retry budget.

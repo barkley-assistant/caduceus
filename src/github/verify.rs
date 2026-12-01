@@ -68,13 +68,13 @@ impl SkipReason {
 
 /// Verify the selected trigger label is still on the issue.
 /// Returns `Ok(VerifyOutcome::Proceed)` when the worker may
-/// proceed; `Ok(VerifyOutcome::Skip { .. })` when the caller
+/// proceed; `Ok(VerifyOutcome::Skip {.. })` when the caller
 /// should release the claim and exit 0; `Err(_)` on transient
 /// failures (auth, rate-limit, 5xx, network, parse).
 ///
 /// The function selects the expected label from *config* by
 /// *ticket_type* — `ticket_label_code` for `Code`. (Investigation
-/// was removed in N+1, issue #331; the variant survives as
+/// was removed in v2.0.0,; the variant survives as
 /// terminal-never-admitted, so only the code label resolves.)
 pub async fn verify_trigger(
     client: &Client,
@@ -115,7 +115,7 @@ fn verify_response(
     // cached body (byte-identical to the 200 that stored the ETag),
     // and GitHub mints a fresh ETag on any state change, so a 304
     // proves the cached body is current. Parse it like a 200
-    // (issue #396, mirroring the #385 fix in
+    // (mirroring the fix in
     // src/github/merge_detect.rs).
     if response.status != 200 && response.status != 201 && response.status != 304 {
         // Any other non-success is a transient error.

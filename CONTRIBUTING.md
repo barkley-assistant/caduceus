@@ -25,7 +25,7 @@ Run the required checks before requesting review:
 ```bash
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked --all-targets
+cargo nextest run --locked --all-targets
 uv run pytest -q tests/plugin/ tests/integration/bridge_test.py
 ```
 
@@ -48,8 +48,7 @@ to the actual change; the example is not a prescribed value.
 
 - Put tests in `tests/` as `<subject>_test.rs` or `<subject>_test.py`; do not
   add inline test modules under `src/`.
-- Use `rustfmt` and Ruff defaults. Keep Markdown links relative, tag fenced
-  code blocks, and soft-wrap prose at 80 characters.
+- Keep Markdown links relative.
 - Do not edit daemon state, claim files, or transcripts directly. Use the
   recovery procedures in
   [State-Recovery](https://github.com/barkley-assistant/caduceus/wiki/State-Recovery).

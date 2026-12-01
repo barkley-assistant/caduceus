@@ -14,13 +14,13 @@ use crate::daemon::orchestration::Clock;
 use crate::infra::error::{CaduceusError, CaduceusResult};
 use crate::scheduler::circuit::{CircuitState, ExhaustedEntry};
 
-/// DAR §13 deprecation audit event: an Investigation entry reached a
+/// Deprecation audit event: an Investigation entry reached a
 /// terminal and its outcome was archived. The structured event name
 /// is a stable operator-facing contract (see
 /// [`emit_investigation_archived`]).
 pub const INVESTIGATION_ARCHIVED_EVENT: &str = "investigation_archived";
 
-/// DAR §4.4 startup-reconcile audit event (issue #331, release N+1):
+/// Startup-reconcile audit event (v2.0.0):
 /// a non-terminal Investigation row was terminated by the reconcile
 /// pass at store open. The structured event name is the
 /// operator-visible outcome mandated by
@@ -29,9 +29,9 @@ pub const INVESTIGATION_ARCHIVED_EVENT: &str = "investigation_archived";
 pub const REVIEW_MIGRATION_TERMINATED_INVESTIGATION_EVENT: &str =
     "review_migration_terminated_investigation";
 
-/// Queue-level admission audit event (issue #331, release N+1): a
+/// Queue-level admission audit event (v2.0.0): a
 /// `StateStore::enqueue` call tried to admit a new Investigation
-/// entry and was rejected. Replaces the release-N deprecation warning
+/// entry and was rejected. Replaces the v1.0.0 deprecation warning
 /// (`investigation_admitted_deprecated`).
 pub const INVESTIGATION_ADMISSION_REJECTED_EVENT: &str = "investigation_admission_rejected";
 
@@ -84,8 +84,8 @@ pub fn emit_needs_attention(scope: &str, scope_id: &str, reason: &str, entry: &E
     );
 }
 
-/// DAR §13 archive audit: an Investigation entry reached a terminal
-/// and its outcome was archived. In N+1 (issue #331) this fires from
+/// Archive audit: an Investigation entry reached a terminal
+/// and its outcome was archived. In v2.0.0 this fires from
 /// the startup reconcile pass (`source = "reconcile/startup"`) that
 /// terminates non-terminal Investigation rows at store open. The
 /// `source` parameter keeps the operator log self-describing without
@@ -102,7 +102,7 @@ pub fn emit_investigation_archived(repo: &str, issue: u64, source: &str, outcome
     );
 }
 
-/// DAR §4.4 startup reconcile (issue #331, release N+1): a
+/// Startup reconcile (v2.0.0): a
 /// non-terminal Investigation row was terminated by the reconcile
 /// pass at store open. `phase_before` is the phase the row carried
 /// before termination, as a stable snake_case string. Pairs with
@@ -122,22 +122,22 @@ pub fn emit_review_migration_terminated_investigation(repo: &str, issue: u64, ph
     );
 }
 
-/// DAR §13 review event catalog (issue #318).
+/// Review event catalog.
 ///
 /// One seam that re-exports every structured review event name from
 /// its producing site, so the CLI, docs, and the catalog test
 /// (`tests/runtime/review_event_catalog_test.rs`) can enumerate the
 /// stable operator-facing names without depending on the producing
 /// module layout. The constants are the producing sites' own `pub
-/// const … : &str` values — this module adds no new names and no
-/// emit logic. Names are asserted against the §13 literals by the
+/// const …: &str` values — this module adds no new names and no
+/// emit logic. Names are asserted against the literals by the
 /// catalog test; `review_failed_verdict` and
 /// `review_execution_failed` are deliberately distinct strings and
 /// never conflated (AC3).
 ///
 /// Out of catalog: `review_skipped_pr_closed_unmerged`
 /// (`crate::review::finalize::EVENT_SKIPPED_PR_CLOSED_UNMERGED`) is a
-/// §9.3 event kept for the finalizer's quiet skip; it is intentionally
+/// event kept for the finalizer's quiet skip; it is intentionally
 /// not listed here.
 pub mod review_events {
     pub use super::REVIEW_MIGRATION_TERMINATED_INVESTIGATION_EVENT;

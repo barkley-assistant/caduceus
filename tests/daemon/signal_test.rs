@@ -173,7 +173,7 @@ fn spawn_daemon(config: &Path, args: &[&str]) -> std::process::Child {
 /// even begins, which sent SIGTERM to a daemon that had not yet
 /// registered handlers — the default disposition killed it).
 ///
-/// Since issue #270, handler installation is guaranteed to precede
+/// Since, handler installation is guaranteed to precede
 /// the tick arm: `run_blocking` blocks SIGINT/SIGTERM before the
 /// runtime exists and eagerly registers both tokio signal streams
 /// inside `block_on` before the `select!` arms are polled. The
@@ -400,7 +400,7 @@ fn idle_cancellation_does_not_mutate_state() {
         .collect::<BTreeSet<_>>();
     // The daemon may legitimately create the daemon lock file,
     // the scheduler lock file, the GitHub HTTP cache directory,
-    // and (since issue #386) the structured log file — the `run`
+    // and (since) the structured log file — the `run`
     // handler now calls `logging::init` right after config
     // resolution, before any tick work — during its first tick;
     // those are not state mutations attributable to the
@@ -469,13 +469,13 @@ fn escalate_grace_matches_supervisor_window() {
     assert_eq!(caduceus::signals::ESCALATE_GRACE, Duration::from_secs(2));
 }
 
-// Startup-race regression (issue #270). The daemon must exit 0 when
+// Startup-race regression. The daemon must exit 0 when
 // SIGTERM lands at ANY point during startup, including before the
 // readiness marker exists. The pre-fix daemon installs its signal
 // handlers as a `select!` arm racing the tick arm, so a SIGTERM in
 // the gap hits the default disposition and kills the process
 // (`ExitStatus(unix_wait_status(15))`); this was the macOS CI flake
-// root cause on PR #254.
+// root cause on.
 
 #[test]
 fn idle_sigterm_exits_zero_under_startup_stress() {

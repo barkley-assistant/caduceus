@@ -42,7 +42,7 @@ fn migration_imports_queue_entries_and_metadata_to_sqlite() {
     assert!(
         matches!(
             report.outcome,
-            SqliteMigrationOutcome::Migrated { entries: 2 }
+            SqliteMigrationOutcome::Migrated { entries: 2, .. }
         ),
         "expected Migrated 2 entries, got {report:?}"
     );
@@ -58,9 +58,9 @@ fn migration_imports_queue_entries_and_metadata_to_sqlite() {
     );
 
     // SQLite store now has the entries. The investigation row
-    // (`owner/repo#2`, `in_progress`) is TERMINATED by the N+1
+    // (`owner/repo#2`, `in_progress`) is TERMINATED by the v2.0.0
     // startup reconcile pass on the `open_sqlite` call below — that
-    // is the expected post-upgrade shape (issue #331), not a
+    // is the expected post-upgrade shape, not a
     // migration failure: the entry still parses (kept its ticket
     // type and `last_error`) and nothing is dropped.
     let sqlite_store = StateStore::open_sqlite(&state_dir).expect("open sqlite store");

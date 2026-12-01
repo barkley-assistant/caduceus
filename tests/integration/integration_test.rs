@@ -333,7 +333,7 @@ async fn scenario_corrupt_state_json_exits_one_and_preserves_file() {
         "corrupt state.json must exit non-zero; got {status:?}"
     );
 
-    // The original corrupt bytes must be preserved (Phase 1
+    // The original corrupt bytes must be preserved (
     // rule).
     let body = fs::read(state.state_dir.join("state.json")).expect("read state");
     assert_eq!(body, b"not json {", "corrupt bytes must survive");

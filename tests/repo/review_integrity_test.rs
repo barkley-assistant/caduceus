@@ -1,5 +1,4 @@
-//! Review integrity enforcement tests (issue #306, DAR §6.4, §10,
-//! §10.1, §10.2, §15).
+//! Review integrity enforcement tests.
 //!
 //! Acceptance coverage:
 //!
@@ -10,9 +9,9 @@
 //! - AC2 — control-file integrity: pre/post SHA-256 digests detect
 //!   `worker-prompt.md` modification and deletion, and sidecar
 //!   tampering; the dirty check alone does NOT flag the untracked
-//!   prompt (the §10.2 rationale).
+//!   prompt (the rationale).
 //! - D3 — a git-status FAILURE is Infrastructure, never a violation.
-//! - DAR §13 — `review_mutation_violation` event shape.
+//! - — `review_mutation_violation` event shape.
 //! - Terminal routing — `finish_mutation_violation` persists
 //!   `blocked_source` / `blocked_recovery_hint` (pointing at the
 //!   archived worktree), never touches `attempts`, releases the
@@ -256,15 +255,13 @@ async fn review_worktree_with_lib_rs(
 }
 
 /// Daemon control files present in the worktree (the sidecar was
-/// written by create_review; the prompt is written the way #339 will
+/// written by create_review; the prompt is written the way will
 /// place it, before the worker runs).
 fn write_prompt(worktree: &Path) {
     std::fs::write(worktree.join("worker-prompt.md"), "# prompt\n").expect("write prompt");
 }
 
-// ---------------------------------------------------------------------------
-// Dirty check (DAR §10.1) — AC1
-// ---------------------------------------------------------------------------
+// Dirty check — AC1
 
 #[tokio::test]
 async fn clean_worktree_passes_dirty_check() {
@@ -343,11 +340,9 @@ async fn git_status_failure_is_infrastructure_not_violation() {
     assert!(!class.is_terminal());
 }
 
-// ---------------------------------------------------------------------------
-// Control-file integrity (DAR §10.2) — AC2
-// ---------------------------------------------------------------------------
+// Control-file integrity — AC2
 
-/// THE §10.2 rationale: worker-prompt.md is untracked, so the dirty
+/// THE rationale: worker-prompt.md is untracked, so the dirty
 /// check alone must NOT flag it — but the digest check must.
 #[tokio::test]
 async fn prompt_modification_detected_by_digest_not_dirty_check() {
@@ -558,9 +553,7 @@ async fn gitattributes_eol_crlf_is_not_a_false_positive() {
     assert!(err.to_string().contains("feature.txt"));
 }
 
-// ---------------------------------------------------------------------------
-// DAR §13 event (issue-#167 capture discipline)
-// ---------------------------------------------------------------------------
+// Event (issue- capture discipline)
 
 #[test]
 #[serial_test::serial]
@@ -645,7 +638,7 @@ fn finish_mutation_violation_routes_needs_attention_with_hint() {
         entry.blocked_source.as_deref(),
         Some(MUTATION_VIOLATION_SOURCE)
     );
-    // Hint points at the archived worktree (DAR §8.1).
+    // Hint points at the archived worktree.
     let hint = entry.blocked_recovery_hint.as_deref().expect("hint");
     assert!(
         hint.contains(wt_path.display().to_string().as_str()),

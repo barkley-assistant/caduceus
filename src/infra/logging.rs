@@ -177,7 +177,7 @@ pub fn redact(value: &str) -> String {
     if value.is_empty() {
         return value.to_string();
     }
-    // Env-file path pattern (`caduceus_env_*.env`, issue #249): the
+    // Env-file path pattern (`caduceus_env_*.env`): the
     // daemon-private env file holds the assembled worker environment
     // at rest, so its path is never loggable content — replace the
     // whole token before any other redaction.
@@ -220,7 +220,7 @@ pub fn redact(value: &str) -> String {
 }
 
 /// Replace every `caduceus_env_*.env` path token with `<redacted>`
-/// (issue #249). The env file carries the assembled OCI environment
+///. The env file carries the assembled OCI environment
 /// at rest, so its path must never be mistaken for loggable content;
 /// only the random file name is replaced — the daemon-private run
 /// directory prefix carries no secret. A `caduceus_env_` prefix whose

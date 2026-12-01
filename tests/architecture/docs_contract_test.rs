@@ -346,7 +346,7 @@ fn bridge_required_env_vars_match_daemon_canonical() {
 }
 
 /// The canonical union decomposes exactly into the issue-path set and
-/// the PR-path set — nothing else, nothing missing (DAR §6.1, D6).
+/// the PR-path set — nothing else, nothing missing.
 /// The overlap is exactly the four shared run/context/worktree/result
 /// vars; every other name belongs to exactly one path.
 #[test]
@@ -379,7 +379,7 @@ fn canonical_union_is_exactly_issue_path_plus_pr_path() {
     );
 }
 
-/// The issue-path fixture pins the byte-for-byte v0.1 contract exactly
+/// The issue-path fixture pins the byte-for-byte early-release contract exactly
 /// (AC1): the historical 10 names and nothing else — no
 /// `CADUCEUS_WORK_TARGET`, no `CADUCEUS_PR_*`.
 #[test]
@@ -405,7 +405,7 @@ fn issue_path_fixture_is_exactly_the_historical_contract() {
 }
 
 /// No PR-only name appears in the issue-path fixture and no
-/// issue-only name appears in the PR-path fixture (DAR §6.1).
+/// issue-only name appears in the PR-path fixture.
 #[test]
 fn path_fixtures_do_not_cross_contaminate() {
     let issue: BTreeSet<&str> = CANONICAL_WORKER_ENV_VARS_ISSUE_PATH

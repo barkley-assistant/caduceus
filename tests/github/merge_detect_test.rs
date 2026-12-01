@@ -1,11 +1,11 @@
-//! PR merge-status poll tests (issue #385).
+//! PR merge-status poll tests.
 //!
 //! Coverage:
 //!
 //! - Fresh 200 polls classify open / merged / closed PRs.
 //! - The ETag-cached second poll (server replies 304, the client
 //!   replays the cached body) must classify identically to the fresh
-//!   poll. A 304 means "unchanged", never a poll failure — the #385
+//!   poll. A 304 means "unchanged", never a poll failure — the
 //!   bug was the finalizer treating it as one and retrying forever.
 //! - The 304 replay must not lose state: a cached merged or closed
 //!   body still maps to `Merged` / `ClosedWithoutMerge`.
@@ -81,7 +81,7 @@ async fn fresh_200_then_conditional_304_polls_still_open_pr() {
         .expect("fresh poll classifies");
     assert_eq!(first, MergeStatus::StillOpen);
 
-    // The arbiter regression for #385: the conditional re-GET 304s
+    // The arbiter regression: the conditional re-GET 304s
     // and the client replays the cached body. This poll must NOT
     // fail (on current main it returns Err(GitHubApi { status: 304 })).
     let second = poll_pr_merge_status(&client, OWNER, REPO, PR_NUMBER)

@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 use crate::executor::oci_env_file::OciEnvFile;
 use crate::executor::sandbox_renderer::{
     OCI_DAEMON_ID_DISCOVERY_TEMPLATE, OCI_DAEMON_LABEL, OCI_RUN_ID_DISCOVERY_TEMPLATE,
-    OCI_RUN_ID_PS_TEMPLATE, OCI_RUN_LABEL,
+    OCI_RUN_ID_PS_TEMPLATE,
 };
 use crate::executor::sandbox_spec::{SandboxEngine, SandboxSpec};
 use crate::infra::config::Config;
@@ -781,5 +781,4 @@ pub fn daemon_discovery_template_for_tests() -> &'static str {
     OCI_DAEMON_ID_DISCOVERY_TEMPLATE
 }
 
-#[allow(dead_code)]
-const _RUN_LABEL_KEY: &str = OCI_RUN_LABEL;
+// Run labels use OCI_RUN_LABEL from sandbox_renderer directly.

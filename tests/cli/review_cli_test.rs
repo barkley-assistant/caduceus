@@ -1,11 +1,11 @@
-//! `caduceus review` — review observability CLI (issue #318, DAR §13).
+//! `caduceus review` — review observability CLI.
 //!
 //! These tests drive the CLI as a subprocess via
 //! `env!("CARGO_BIN_EXE_caduceus")` against BOTH state backends and
 //! check:
 //!
 //! * `review status [<repo>]` — aggregate phase counts plus one line
-//!   per entry (human) and the full §13 per-row field set (JSON).
+//!   per entry (human) and the full per-row field set (JSON).
 //! * `review list` — the queue as a table (human) and full rows (JSON).
 //! * `review show <repo> <pr>` — full detail + run history, with
 //!   defensive `result_json` parsing (old schema versions never
@@ -206,7 +206,7 @@ fn seed_old_history(dir: &Path, backend: Backend) -> ReviewStore {
     store
 }
 
-/// One PR with three SHA entries (the #387 shape): OLD completed
+/// One PR with three SHA entries (the shape): OLD completed
 /// FAIL (generation 1), NEW completed PASS (generation 2), PENDING
 /// queued with no run (generation 3). The PR-level state ends with
 /// `last_verdict = pass` (written by NEW's completion), so OLD's
@@ -364,7 +364,7 @@ fn status_json_emits_envelope_counts_and_full_rows() {
         let entries = &envelope["payload"]["entries"];
         assert_eq!(entries.as_array().unwrap().len(), 3);
 
-        // Done-pass row (A): every §13 field is present with the
+        // Done-pass row (A): every field is present with the
         // derived execution status and state-joined verdict.
         let a = row_by_pr(entries, PR_A);
         assert_eq!(a["repo"], "owner/repo");
@@ -456,7 +456,7 @@ fn list_json_emits_full_rows_for_every_entry() {
         assert_eq!(envelope["diagnostic"], serde_json::Value::Null);
         let entries = envelope["payload"]["entries"].as_array().unwrap();
         assert_eq!(entries.len(), 3);
-        // Every §13 field exists on each row.
+        // Every field exists on each row.
         for row in entries {
             for field in [
                 "repo",
@@ -496,9 +496,7 @@ fn empty_store_lists_placeholder() {
     assert_eq!(envelope["payload"]["entries"], serde_json::json!([]));
 }
 
-// ---------------------------------------------------------------------------
-// per-SHA verdict (issue #387)
-// ---------------------------------------------------------------------------
+// per-SHA verdict
 
 #[test]
 fn list_and_status_render_each_entrys_own_verdict() {
@@ -514,7 +512,7 @@ fn list_and_status_render_each_entrys_own_verdict() {
             let entries = &envelope["payload"]["entries"];
 
             // OLD: its own run says FAIL even though the PR's current
-            // verdict is pass — the #387 regression.
+            // verdict is pass — the regression.
             let old = row_by_head_sha(entries, SHA_OLD);
             assert_eq!(old["review_generation"], 1);
             assert_eq!(old["execution_status"], "success");
@@ -579,8 +577,8 @@ fn list_and_status_surface_unparsable_result_as_null_verdict() {
             let entries = &envelope["payload"]["entries"];
             let row = row_by_head_sha(entries, &"d".repeat(40));
             // The entry HAS a run (an old-schema one): the verdict
-            // surfaces the defensive-parse null — DAR §4.3, never
-            // back-migrated, never the PR-level substitution (#387).
+            // surfaces the defensive-parse null —, never
+            // back-migrated, never the PR-level substitution.
             assert_eq!(row["verdict"], serde_json::Value::Null);
             assert_eq!(row["execution_status"], serde_json::Value::Null);
         }
@@ -691,7 +689,7 @@ fn show_surfaces_old_schema_result_json_defensively() {
         // The entry row itself still works (queue + state-joined
         // fields). The verdict column surfaces the defensive-parse
         // null because this entry HAS a run (an old-schema one) —
-        // no PR-level substitution (issue #387).
+        // no PR-level substitution.
         assert_eq!(
             envelope["payload"]["entry"]["verdict"],
             serde_json::Value::Null

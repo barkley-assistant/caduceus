@@ -1,5 +1,4 @@
-//! Migration framework tests for both state backends (issue #293,
-//! DAR §15).
+//! Migration framework tests for both state backends.
 //!
 //! Acceptance coverage:
 //!
@@ -9,14 +8,14 @@
 //!   guidance for both backends.
 //! - AC3 — per-type `schema_version` plumbing rejects unknown
 //!   review-typed versions with a dedicated, matchable variant.
-//! - AC4 (superseded by #295) — the live version flip: #295 bumps
+//! - AC4 (superseded by) — the live version flip:
 //!   `SCHEMA_VERSION` to 8 and `QUEUE_FILE_VERSION` to 2 atomically
 //!   with the review structures, so `no_live_version_flip` now PINS
-//!   the post-#295 values and the registry's last step is 7→8.
+//!   the post- values and the registry's last step is 7→8.
 //!
 //! The harness builders (`harness::sqlite_store_at_version`,
 //! `harness::json_state_at_version`) take a path and are the shape
-//! #295's activation tests and #327's frozen-fixture suite consume:
+//!  activation tests and frozen-fixture suite consume:
 //! build a store at version N, run the chain, assert version +
 //! structure.
 
@@ -30,7 +29,7 @@ use rusqlite::{params, Connection};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Harness builders shared by the matrix below (consumed by #295/#327).
+/// Harness builders shared by the matrix below (consumed by).
 mod harness {
     use super::*;
 
@@ -136,7 +135,7 @@ mod harness {
             sql.push_str("CREATE TABLE oci_runs (run_id TEXT PRIMARY KEY, container_id TEXT, state TEXT NOT NULL, engine TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, daemon_id TEXT NOT NULL, issue_id TEXT NOT NULL, worker_command_sha256 TEXT NOT NULL);");
         }
         // The review-era tables land at v8; a v7-era store (the real
-        // pre-#295 shape) must NOT carry them. #306 adds the blocked
+        // earlier shape) must NOT carry them. the blocked
         // columns to `review_queue_entries` at v9 — the v8 shape must
         // NOT carry them or the v8→v9 ALTER would fail with a
         // duplicate-column error.
@@ -281,7 +280,7 @@ fn stale_v6_is_rejected_not_migrated() {
     let err = open(&path).expect_err("v6 must be rejected by policy");
     let text = err.to_string();
     // The existing substring pin (sqlite_store_test.rs) and the
-    // structured operator-instruction block added by D3/D5.
+    // structured operator-instruction block added by D3.
     assert!(text.contains("stale schema v6"), "got: {text}");
     assert!(
         text.contains("https://github.com/barkley-assistant/caduceus/wiki/State-Recovery"),
@@ -366,7 +365,7 @@ fn unknown_sqlite_version_is_rejected_with_guidance() {
 #[test]
 fn json_future_version_is_rejected_with_guidance() {
     let dir = harness::temp_dir("json-future");
-    // v2 is CURRENT since #295; the future version is 3.
+    // v2 is CURRENT since; the future version is 3.
     let path = harness::json_state_at_version(&dir, 3);
     let text = fs::read_to_string(&path).expect("read state.json");
     let err = parse_queue_state(&text).expect_err("v3 rejected");
@@ -431,7 +430,7 @@ fn json_store_open_hard_fails_on_future_envelope() {
 
 #[test]
 fn json_v1_parses_and_missing_file_yields_empty_current() {
-    // v1 is an OLDER version since #295: the in-place migration reads
+    // v1 is an OLDER version since: the in-place migration reads
     // it as the current envelope.
     let parsed = parse_queue_state(r#"{"version":1,"entries":{}}"#).expect("v1 parses");
     assert_eq!(parsed.version, QUEUE_FILE_VERSION);
@@ -534,12 +533,12 @@ fn registry_is_wellformed_and_chain_reaches_current() {
 
 #[test]
 fn no_live_version_flip() {
-    // #295 flipped the store envelope atomically with the review
+    // The store envelope atomically with the review
     // structures: SQLite v8, JSON v2. This pin keeps the two bumps
     // from drifting apart (or reverting) independently.
-    // #306 bumps SQLite to v9 (review-queue blocked columns) without
+    // SQLite to v9 (review-queue blocked columns) without
     // a JSON envelope bump — the fields are serde(default) additive.
-    // #435 bumps SQLite to v10 (`review_ci_rejections`) without a
+    // SQLite to v10 (`review_ci_rejections`) without a
     // JSON issue-queue envelope bump.
     assert_eq!(SCHEMA_VERSION, 10);
     assert_eq!(QUEUE_FILE_VERSION, 2);

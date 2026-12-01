@@ -1,17 +1,17 @@
-//! Resume-safe review publication finalizer (DAR §9.1–9.4, §13 —
-//! `docs/architecture/auto-review.md`; issue #310).
+//! Resume-safe review publication finalizer (—
+//! `docs/architecture/auto-review.md`;).
 //!
 //! The finalizer owns the publication FSM
 //! `Pending → Publishing → Published | FailedRetryable` for the sticky
 //! PR comment. The canonical [`crate::review::ReviewResult`] is durable
-//! in review history (#295) **before any GitHub call**; publication is
+//! in review history **before any GitHub call**; publication is
 //! presentation only. A restart mid-publish resumes from the persisted
 //! `publication_state` — the model is NEVER re-run because publication
-//! failed (DAR §9.1, AC1).
+//! failed (AC1).
 //!
 //! # FSM step (`finalize_review`)
 //!
-//! 1. Generation guard (DAR §9.4): a completing run whose generation is
+//! 1. Generation guard: a completing run whose generation is
 //!    older than the current `ReviewState.review_generation` is
 //!    suppressed — recorded in history only, never published
 //!    (`review_publication_suppressed_stale_generation`, AC2). The
@@ -27,19 +27,19 @@
 //!    race surfaces as `StateCorrupt` → `SkipConcurrent` (the CAS IS the
 //!    generation guard).
 //! 4. Publish via [`crate::review::sticky_comment::publish`] with the PR
-//!    lifecycle from `poll_pr_merge_status` (DAR §9.3 gone-states A–D).
+//!    lifecycle from `poll_pr_merge_status` (gone-states A–D).
 //! 5. Terminal save: success → `Published` (+ sticky comment id);
 //!    retryable error → `FailedRetryable` with persisted exponential
 //!    backoff (`next_publish_at`, `last_publish_error`); gone-states
 //!    B/C and suppression → finalized-without-publication (see
 //!    Terminal classification below).
 //!
-//! # Terminal classification (plan §6, Option 2)
+//! # Terminal classification (plan, Option 2)
 //!
 //! The publication enum has no `Skipped`/`FailedNonRetryable` variant
 //! (deliberate — the issue's scope does not add states). Permanently
 //! unpublishable outcomes (PR-404, closed-unmerged, stale-generation,
-//! non-success result) finalize as `publication_state := Published` —
+//! non-success result) finalize as `publication_state:= Published` —
 //! "finalization complete, nothing to show" — with the reason recorded
 //! in `last_publish_error` (`pr_not_found`, `closed_unmerged`,
 //! `suppressed_stale_generation`, `no_publishable_result`). Chosen over
@@ -53,7 +53,7 @@
 //! `publication_state` IS the resume checkpoint: the poll re-enters any
 //! non-terminal row whose retry debt elapsed (`Publishing` with no
 //! backoff = a crashed claim). Re-publication is idempotent: the sticky
-//! comment is byte-identical (#308 `Unchanged`), and a create whose id
+//! comment is byte-identical (`Unchanged`), and a create whose id
 //! was never persisted self-heals via marker adoption
 //! ([`crate::review::sticky_comment::find_sticky_comment_by_marker`]).
 //! A crash after publish but before the terminal save therefore never
@@ -61,11 +61,11 @@
 //!
 //! # Boundaries
 //!
-//! - Dispatch routing / skip routing is #339's: the tick's poll step
-//!   (`daemon::tick::review_finalize_step`) scans the store; #339 will
+//! - Dispatch routing / skip routing is: the tick's poll step
+//!   (`daemon::tick::review_finalize_step`) scans the store; will
 //!   own completion-driven wakeups.
 //! - Single-daemon assumption: concurrent daemons are bounded by the
-//!   CAS + #308 idempotency (worst case a wasted API call, never a
+//!   CAS idempotency (worst case a wasted API call, never a
 //!   duplicate comment), but scheduling is not coordinated.
 //! - `enqueue_review` re-arms publication on a new admission: bumping
 //!   `review_generation` resets `publication_state` to `Pending` (and
@@ -86,23 +86,21 @@ use crate::review::{
 };
 use crate::state::review::ReviewStore;
 
-// ---------------------------------------------------------------------------
-// Events (DAR §13 — owned by #310)
-// ---------------------------------------------------------------------------
+// Events (owned by)
 
-/// DAR §13 finalizer event: the publication attempt began (after the
+/// Finalizer event: the publication attempt began (after the
 /// claim, before any GitHub call).
 pub const EVENT_PUBLISH_STARTED: &str = "review_publish_started";
-/// DAR §13 finalizer event: the sticky comment was published or
+/// Finalizer event: the sticky comment was published or
 /// idempotently confirmed.
 pub const EVENT_PUBLISHED: &str = "review_published";
-/// DAR §13 finalizer event: publication failed with persisted backoff.
+/// Finalizer event: publication failed with persisted backoff.
 pub const EVENT_PUBLISH_FAILED_RETRYABLE: &str = "review_publish_failed_retryable";
-/// DAR §13/§9.4 event: a stale-generation publication was suppressed.
+/// Event: a stale-generation publication was suppressed.
 pub const EVENT_SUPPRESSED_STALE_GENERATION: &str =
     "review_publication_suppressed_stale_generation";
 /// Finalizer event: PR closed without merge at finalization time —
-/// quiet skip + structured event (DAR §9.3 row C).
+/// quiet skip + structured event (row C).
 pub const EVENT_SKIPPED_PR_CLOSED_UNMERGED: &str = "review_skipped_pr_closed_unmerged";
 
 fn emit_publish_started(repo: &str, pr: u64, head_sha: &str) {
@@ -164,11 +162,11 @@ fn emit_skipped_pr_closed_unmerged(repo: &str, pr: u64, head_sha: &str) {
 // Terminal sentinels (Option 2 classification — see module docs)
 // ---------------------------------------------------------------------------
 
-/// `last_publish_error` sentinel: PR lookup 404 (DAR §9.3 row B).
+/// `last_publish_error` sentinel: PR lookup 404 (row B).
 pub const PUBLISH_ERROR_PR_NOT_FOUND: &str = "pr_not_found";
-/// `last_publish_error` sentinel: PR closed without merge (§9.3 row C).
+/// `last_publish_error` sentinel: PR closed without merge (row C).
 pub const PUBLISH_ERROR_CLOSED_UNMERGED: &str = "closed_unmerged";
-/// `last_publish_error` sentinel: stale-generation suppression (§9.4).
+/// `last_publish_error` sentinel: stale-generation suppression.
 pub const PUBLISH_ERROR_SUPPRESSED_STALE: &str = "suppressed_stale_generation";
 /// `last_publish_error` sentinel: the durable result carries no
 /// publishable review (non-success execution result).
@@ -229,14 +227,12 @@ pub enum FinalizeOutcome {
     },
 }
 
-// ---------------------------------------------------------------------------
-// Backoff (plan §5: min(2^min(n,12) * 30s, 1h))
-// ---------------------------------------------------------------------------
+// Backoff (plan: min(2^min(n,12) * 30s, 1h))
 
 /// Publication backoff for the n-th attempt: `min(2^min(n,12) * 30s,
 /// 3600s)` — 60s, 2m, 4m, 8m, 16m, 32m, 1h cap. `n` is
 /// `publication_attempt_count` (publication retries — never the worker
-/// attempt counter, DAR §9.1).
+/// attempt counter).
 pub fn backoff_delay(publication_attempt_count: u32) -> chrono::Duration {
     let shift = publication_attempt_count.min(12);
     let secs = (1u64 << shift) * 30;
@@ -283,7 +279,7 @@ pub fn claim_for_publication(store: &ReviewStore, state: &ReviewState) -> Caduce
 // ---------------------------------------------------------------------------
 
 /// Run one publication-finalization step for a due finalization (the
-/// FSM core, plan §5). Guards run before any write; no GitHub call
+/// FSM core, plan). Guards run before any write; no GitHub call
 /// happens before the claim succeeds.
 pub async fn finalize_review(
     client: &Client,
@@ -300,7 +296,7 @@ pub async fn finalize_review(
         return Ok(FinalizeOutcome::NoState);
     };
 
-    // Generation guard (DAR §9.4, AC2). `run_generation >
+    // Generation guard (AC2). `run_generation >
     // review_generation` is impossible under the monotonic admission
     // CAS — treat as NoState (corrupt) rather than publishing.
     if due.run_generation > state.review_generation {
@@ -354,7 +350,7 @@ pub async fn finalize_review(
 
     emit_publish_started(&repo_full, due.pull_request, &due.head_sha);
 
-    // PR lifecycle classification (DAR §9.3) — first GitHub call.
+    // PR lifecycle classification — first GitHub call.
     let pr_state = match poll_pr_merge_status(client, owner, repo_name, due.pull_request).await {
         Ok(pr_state) => pr_state,
         Err(err) => {
@@ -366,12 +362,12 @@ pub async fn finalize_review(
         review: &review,
         reviewed_head_sha: &due.head_sha,
         current_head_sha: None,
-        // The §9.4 guard above already guarantees
+        // The guard above already guarantees
         // `due.run_generation == state.review_generation` here, so this
-        // reads the completing run's generation (issue #393).
+        // reads the completing run's generation.
         review_generation: due.run_generation,
         // The mode is read at publish time (never persisted per run),
-        // so a config flip applies to ongoing runs only (issue #394).
+        // so a config flip applies to ongoing runs only.
         publication_mode: cfg
             .auto_review()
             .map(|ar| ar.publication_mode)
@@ -462,7 +458,7 @@ pub async fn finalize_review(
         }
         StickyOutcome::PrMergedSuppressed | StickyOutcome::SuppressedStaleGeneration => {
             // Defensive mapping (publish itself never returns these —
-            // see sticky_comment.rs); treated as the §9.4 suppression.
+            // see sticky_comment.rs); treated as the suppression.
             emit_suppressed_stale_generation(&repo_full, due.pull_request, &due.head_sha);
             finalize_without_publication(
                 store,
@@ -481,7 +477,7 @@ pub async fn finalize_review(
 /// retry debt cleared, review observations recorded, event emitted by
 /// the caller. A CAS regression on the save (a newer admission reset
 /// the row mid-publish) leaves the state to the newer generation and
-/// reports the suppression — the GitHub call already happened; #308
+/// reports the suppression — the GitHub call already happened;
 /// byte-identical idempotency keeps any later re-publish duplicate-free.
 fn finalize_published(
     store: &ReviewStore,

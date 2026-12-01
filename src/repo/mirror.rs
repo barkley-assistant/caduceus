@@ -182,7 +182,7 @@ impl BareMirror {
 
     /// Fetch a specific commit SHA into the mirror (SHA-anchored).
     ///
-    /// This is the `#297` primitive: a same-repo PR head SHA is fetched
+    /// This is the primitive: a same-repo PR head SHA is fetched
     /// via `git fetch origin <sha>`, which makes the commit object
     /// available in the mirror's object store without creating any branch
     /// or remote-tracking ref. The SHA is then checkout-able by
@@ -191,12 +191,12 @@ impl BareMirror {
     /// **Idempotent:** re-fetching an already-present SHA is a safe no-op
     /// (git fetch of a present SHA succeeds without contacting the
     /// remote's ref availability). Safe to call before worktree
-    /// materialisation (#299).
+    /// materialisation.
     ///
     /// **Reject-on-unavailable-SHA:** if the SHA is absent from both the
     /// remote and the local mirror (force-push + GC between discovery and
     /// execution), returns `CaduceusError::HeadShaUnavailable`. This is
-    /// the structured error the skip route (#339) matches on.
+    /// the structured error the skip route matches on.
     pub async fn fetch_sha(&self, runner: &GitRunner, sha: &str) -> CaduceusResult<()> {
         let output = runner
             .run_args(
@@ -246,9 +246,9 @@ impl BareMirror {
     }
 
     /// Compute the merge base of two SHAs inside the mirror:
-    /// `git merge-base <base_sha> <head_sha>` (issue #312, D11 step 4).
+    /// `git merge-base <base_sha> <head_sha>` (step 4).
     /// This is the three-dot diff anchor captured once at admission and
-    /// persisted on `ReviewTarget` (DAR SS2.1-2.2). Both SHAs must
+    /// persisted on `ReviewTarget`. Both SHAs must
     /// already be in the mirror's object store (`fetch_sha` first) -
     /// unrelated histories (no common ancestor) fail as
     /// [`CaduceusError::Git`].

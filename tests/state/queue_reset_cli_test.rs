@@ -1,6 +1,6 @@
 //! CLI.
 //!
-//! The CLI is the only v0.1 recovery operation for a `Failed`
+//! The CLI is the early-release recovery operation for a `Failed`
 //! "Finalization contract" / Task 3.4. These tests drive the
 //! CLI as a subprocess via `env!("CARGO_BIN_EXE_caduceus")` and
 //! check:
@@ -544,7 +544,7 @@ fn reset_refuses_when_daemon_lock_held() {
     assert_eq!(e.phase, Phase::Failed);
 }
 
-// `queue reprocess --json` (issue #417)
+// `queue reprocess --json`
 
 fn parse_json(output: &std::process::Output) -> serde_json::Value {
     let stdout = String::from_utf8_lossy(&output.stdout);

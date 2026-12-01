@@ -1,4 +1,4 @@
-//! In-tick trusted-comment re-review listener (issue #335, DAR §17).
+//! In-tick trusted-comment re-review listener.
 //!
 //! Step 5.55 of the tick pipeline: for each watched repo's open PRs,
 //! scan the PR's issue comments for the configured `rerun_command`
@@ -7,7 +7,7 @@
 //! enqueues an explicit re-review of the CURRENT head SHA through
 //! `ReviewStore::enqueue_review_with_reason(..., ExplicitUserRequest)` —
 //! deliberately bypassing the auto-discovery dedup so the SAME SHA can
-//! be re-reviewed on demand (AC1/AC3, #335).
+//! be re-reviewed on demand (AC1/AC3).
 //!
 //! An untrusted author's trigger comment is ignored WITH a structured
 //! `review_rerun_skipped_untrusted` event (AC2). Auto-discovery polling
@@ -15,11 +15,11 @@
 //! `AutoDiscovery` and always hits the dedup (AC2).
 //!
 //! This module is also the integration seam for future GitHub App
-//! re-run controls (DAR §17): an App webhook handler calls
+//! re-run controls: an App webhook handler calls
 //! `enqueue_review_with_reason(..., ExplicitUserRequest)` directly,
 //! bypassing the comment-scan listener entirely.
 //!
-//! Exactly-once trigger semantics (review feedback, #335): a trigger
+//! Exactly-once trigger semantics (review feedback): a trigger
 //! comment fires at most once, across ticks AND restarts. The
 //! consumed-trigger watermark compares each trigger comment's
 //! `created_at` against the review queue entry's `queued_at`: an
@@ -35,7 +35,7 @@
 //! `enqueue_review_with_reason` InProgress guard). The trigger
 //! re-fires on a later tick once the active run completes.
 //!
-//! Isolation tiers (mirrors #312's D9): per-PR errors (comment-list
+//! Isolation tiers (mirrors): per-PR errors (comment-list
 //! HTTP, current-PR fetch, git fetch/merge-base, trust check, matcher)
 //! log + count + continue to the next PR; step-level errors (rate
 //! limit while listing comments, review-store read/write errors)
@@ -61,17 +61,15 @@ use crate::review::RepositoryId;
 use crate::state::review::{EnqueueReason, ReviewEnqueueOutcome, ReviewQueueState, ReviewStore};
 use crate::worktree::git_runner::GitRunner;
 
-// ---------------------------------------------------------------------------
-// Event constants + emission shape (DAR §13)
-// ---------------------------------------------------------------------------
+// Event constants + emission shape
 
-/// DAR §13 rerun event: a trusted-author trigger comment matched and
+/// Rerun event: a trusted-author trigger comment matched and
 /// the explicit re-review enqueue was attempted.
 pub const RERUN_REQUESTED_EVENT: &str = "review_rerun_requested";
-/// DAR §13 rerun event: a trigger comment from an author NOT on the
+/// Rerun event: a trigger comment from an author NOT on the
 /// `feedback_author_allowlist` was ignored (AC2).
 pub const RERUN_SKIPPED_UNTRUSTED_EVENT: &str = "review_rerun_skipped_untrusted";
-/// DAR §13 rerun event: a fresh trusted trigger was skipped because
+/// Rerun event: a fresh trusted trigger was skipped because
 /// the review for that `(repo, pr, head_sha)` is already `InProgress`
 /// — the explicit path never replaces an in-flight entry (the
 /// orphaned-claim wedge fix); the trigger fires once the run completes.
@@ -117,9 +115,7 @@ fn emit_rerun_skipped_in_progress(repo: &str, pr: u64, author: &str, head_sha: &
     );
 }
 
-// ---------------------------------------------------------------------------
-// Pure matcher + trust check (Task 2, DAR §17 — no I/O, no logging)
-// ---------------------------------------------------------------------------
+// Pure matcher + trust check (Task 2, — no I/O, no logging)
 
 /// Normalize one text line: trim surrounding whitespace, collapse
 /// internal runs of whitespace to a single space, and fold case.
@@ -135,7 +131,7 @@ fn normalize_line(line: &str) -> String {
 /// True when `body` contains a line that, after whitespace
 /// normalization + case folding, equals `command`.
 ///
-/// Exact-line match ONLY (DAR §17 decision): `/caduceus review please`
+/// Exact-line match ONLY (decision): `/caduceus review please`
 /// does NOT match — the line must equal the command after
 /// normalization. This prevents matching inside a longer sentence
 /// (no substring classification).
@@ -179,9 +175,9 @@ pub fn is_trusted_author(author: &str, allowlist: &[String]) -> bool {
 // ---------------------------------------------------------------------------
 
 /// Per-tick cap on explicit re-review admissions. Explicit requests do
-/// NOT consume `max_reviews_per_tick` (the auto-discovery budget, DAR
-/// §5); this small constant prevents a flood of trigger comments from
-/// overwhelming the worker pool. Phase-2 constant, not a config knob
+/// NOT consume `max_reviews_per_tick` (the auto-discovery budget);
+/// this small constant prevents a flood of trigger comments from
+/// overwhelming the worker pool. Hard-coded constant, not a config knob
 /// (defer the knob until POC evidence).
 pub const RERUN_PER_TICK_BUDGET: usize = 8;
 
@@ -200,36 +196,32 @@ pub struct ReviewRerunStats {
     pub budget_exhausted: bool,
 }
 
-// ---------------------------------------------------------------------------
-// Public test seams (D12 pattern)
-// ---------------------------------------------------------------------------
+// Public test seams (pattern)
 
-/// Public test seam (D12): the structured `review_rerun_requested`
+/// Public test seam: the structured `review_rerun_requested`
 /// emitter, for event-capture tests.
 pub fn emit_rerun_requested_for_tests(repo: &str, pr: u64, author: &str, head_sha: &str) {
     emit_rerun_requested(repo, pr, author, head_sha)
 }
 
-/// Public test seam (D12): the structured
+/// Public test seam: the structured
 /// `review_rerun_skipped_untrusted` emitter, for event-capture tests.
 pub fn emit_rerun_skipped_untrusted_for_tests(repo: &str, pr: u64, author: &str, head_sha: &str) {
     emit_rerun_skipped_untrusted(repo, pr, author, head_sha)
 }
 
-/// Public test seam (D12): the structured
+/// Public test seam: the structured
 /// `review_rerun_skipped_in_progress` emitter, for event-capture tests.
 pub fn emit_rerun_skipped_in_progress_for_tests(repo: &str, pr: u64, author: &str, head_sha: &str) {
     emit_rerun_skipped_in_progress(repo, pr, author, head_sha)
 }
 
-// ---------------------------------------------------------------------------
-// Comment listing (bounded pagination, §3.1)
-// ---------------------------------------------------------------------------
+// Comment listing (bounded pagination)
 
 /// One comment row from `/issues/{n}/comments` — only the fields the
 /// rerun listener needs. Deliberately NOT `MarkerCommentWire`
 /// (sticky_comment.rs) which lacks `user.login`. `created_at` feeds
-/// the consumed-trigger watermark (review feedback, #335): a comment
+/// the consumed-trigger watermark (review feedback): a comment
 /// older than the queue entry's `queued_at` already fired.
 #[derive(Debug, Deserialize)]
 pub(crate) struct PrCommentWire {
@@ -333,7 +325,7 @@ fn row_head_sha(row: &PullRequestDetail) -> &str {
         .unwrap_or("")
 }
 
-/// Consumed-trigger watermark (review feedback, #335): true when the
+/// Consumed-trigger watermark (review feedback): true when the
 /// review queue already holds an entry for `(repo, pr)` whose
 /// `queued_at` is LATER than the comment's `created_at`. An entry
 /// queued after a comment proves that comment already fired on an
@@ -357,9 +349,7 @@ fn trigger_already_consumed(
     }
 }
 
-// ---------------------------------------------------------------------------
-// The listener step (Task 4, D9 isolation tiers)
-// ---------------------------------------------------------------------------
+// The listener step (Task 4, isolation tiers)
 
 /// Step 5.55 of the tick: trusted-comment re-review listener.
 ///
@@ -367,7 +357,7 @@ fn trigger_already_consumed(
 /// not expose its list), scan the PR's issue comments for the
 /// configured `rerun_command`. A matching line from an allowlisted
 /// author enqueues an explicit re-review of the CURRENT head SHA
-/// (fetched via the single-PR endpoint at trigger time, DAR §17 — the
+/// (fetched via the single-PR endpoint at trigger time, — the
 /// head may have moved since the comment was posted; the explicit
 /// review is for the head at enqueue time, AC1). Untrusted authors
 /// are ignored with `review_rerun_skipped_untrusted` (AC2).
@@ -382,12 +372,12 @@ fn trigger_already_consumed(
 /// active run completes.
 ///
 /// Explicit requests do NOT consume `max_reviews_per_tick` (the
-/// auto-discovery budget, DAR §5); they are capped at
-/// [`RERUN_PER_TICK_BUDGET`] per tick (§3.5).
+/// auto-discovery budget); they are capped at
+/// [`RERUN_PER_TICK_BUDGET`] per tick.
 ///
 /// Returns `Err` ONLY for step-level failures (rate limit while
 /// listing comments or pulls; review-store read/write errors).
-/// Everything per-repo / per-PR is logged + counted (D9 isolation
+/// Everything per-repo / per-PR is logged + counted (isolation
 /// tiers).
 pub(crate) async fn poll_rerun_step(
     repos: &[String],
@@ -409,14 +399,14 @@ pub(crate) async fn poll_rerun_step(
 
     // One queue snapshot per tick, shared by every PR's
     // consumed-trigger watermark check. A store read failure is a
-    // step-level condition (D9): the whole step folds it into
+    // step-level condition: the whole step folds it into
     // `last_error` rather than silently skipping every trigger.
     let queue_snapshot = review_store.review_queue_snapshot()?;
 
     let mut stats = ReviewRerunStats::default();
-    // Lazy per-repo mirror cache (D7 pattern, same as discovery).
+    // Lazy per-repo mirror cache (pattern, same as discovery).
     let mut mirrors: BTreeMap<String, BareMirror> = BTreeMap::new();
-    // Per-tick dedup: one enqueue per `(repo, pr)` per tick (§3.5).
+    // Per-tick dedup: one enqueue per `(repo, pr)` per tick.
     // The watermark above is the PERSISTED dedup (across ticks and
     // restarts); this HashSet only prevents two enqueues in the SAME
     // tick when duplicate trigger rows exist.
@@ -439,7 +429,7 @@ pub(crate) async fn poll_rerun_step(
         let pulls = match list_pull_requests(client, owner, name).await {
             Ok(pulls) => pulls,
             // A global rate limit is a step-level condition — later
-            // repos would fail identically, so surface it (D9).
+            // repos would fail identically, so surface it.
             Err(err @ CaduceusError::RateLimited { .. }) => return Err(err),
             Err(err) => {
                 warn!(
@@ -456,7 +446,7 @@ pub(crate) async fn poll_rerun_step(
 
         for row in &pulls {
             // Budget check BEFORE any per-PR work so an exhausted
-            // budget does no comment scanning (D10 pattern).
+            // budget does no comment scanning (pattern).
             if stats.enqueued >= RERUN_PER_TICK_BUDGET as u32 {
                 stats.budget_exhausted = true;
                 break;
@@ -467,7 +457,7 @@ pub(crate) async fn poll_rerun_step(
             };
             stats.prs_scanned += 1;
 
-            // 1. Comment scan (bounded pagination, §3.1). Per-PR tier:
+            // 1. Comment scan (bounded pagination). Per-PR tier:
             //    HTTP errors log + count + continue.
             let comments = match list_pr_comments(client, owner, name, pr_number).await {
                 Ok(comments) => comments,
@@ -485,9 +475,9 @@ pub(crate) async fn poll_rerun_step(
                 }
             };
 
-            // 2. Matching comments (exact-line matcher, §3.2). Scanned
+            // 2. Matching comments (exact-line matcher). Scanned
             //    NEWEST-first so a consumed older trigger cannot
-            //    shadow a fresh one (review feedback, #335).
+            //    shadow a fresh one (review feedback).
             let matching: Vec<&PrComment> = comments
                 .iter()
                 .filter(|c| comment_matches_rerun_command(&c.body, &ar.rerun_command))
@@ -561,12 +551,12 @@ pub(crate) async fn poll_rerun_step(
                 continue;
             };
 
-            // 5. Per-tick `(repo, pr)` dedup (§3.5).
+            // 5. Per-tick `(repo, pr)` dedup.
             if !enqueued_this_tick.insert((repo.to_string(), pr_number)) {
                 continue;
             }
 
-            // 6. Lazy mirror bootstrap (D7): only when this repo has a
+            // 6. Lazy mirror bootstrap: only when this repo has a
             //    trusted trigger that reached the enqueue stage.
             let mirror = match mirrors.get(repo) {
                 Some(m) => m,
@@ -637,7 +627,7 @@ pub(crate) async fn poll_rerun_step(
             };
 
             // 8. Explicit enqueue (dedup bypass, AC1/AC3). Store-write
-            //    errors are step-level (D9).
+            //    errors are step-level.
             match review_store
                 .enqueue_review_with_reason(&target, EnqueueReason::ExplicitUserRequest)
             {
@@ -646,7 +636,7 @@ pub(crate) async fn poll_rerun_step(
                     stats.enqueued += 1;
                 }
                 Ok(ReviewEnqueueOutcome::AlreadyPresent) => {
-                    // Benign skip (review feedback, #335): the review
+                    // Benign skip (review feedback): the review
                     // for this (repo, pr, head_sha) is already
                     // InProgress and the explicit path never replaces
                     // an in-flight entry (that would orphan the
@@ -663,7 +653,7 @@ pub(crate) async fn poll_rerun_step(
     Ok(stats)
 }
 
-/// Public test seam (D12): the listener step. Same body as
+/// Public test seam: the listener step. Same body as
 /// `poll_rerun_step`.
 pub async fn poll_rerun_step_for_tests(
     repos: &[String],

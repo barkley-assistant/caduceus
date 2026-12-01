@@ -1,6 +1,6 @@
 """Drift guard: the wrapper must cover the binary's full command set.
 
-Issue #389: the wrapper registered only a subset of the binary's clap
+the wrapper registered only a subset of the binary's clap
 subcommands, so operators hit argparse ``invalid choice`` errors. This
 guard parses the clap ``Command`` enum straight from ``src/cli/mod.rs``
 (hermetic: the CI python job has no Rust toolchain, so shelling out to
@@ -58,7 +58,7 @@ def _subparsers_action(adapter, fake_ctx: FakePluginContext):
 def test_wrapper_covers_full_binary_command_set(
     adapter, fake_ctx: FakePluginContext, repo_root: Path
 ) -> None:
-    """Every binary subcommand is registered by the wrapper (issue #389)."""
+    """Every binary subcommand is registered by the wrapper."""
     binary = _binary_commands(repo_root)
     wrapper = set(_subparsers_action(adapter, fake_ctx).choices)
     missing = binary - wrapper

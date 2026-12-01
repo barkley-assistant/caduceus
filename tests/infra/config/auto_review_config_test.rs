@@ -1,6 +1,6 @@
 //! Config-loader tests for the `auto_review:` block, the
-//! OCI-required validation (DAR §6.3), `max_reviews_per_tick`, and
-//! the `ticket_label_investigation` removal (issue #382, DAR §12).
+//! OCI-required validation, `max_reviews_per_tick`, and
+//! the `ticket_label_investigation` removal.
 //! Mirrors sandbox_config_test.rs: load through the
 //! canonical `Config::load_from` chain, assert on message content.
 
@@ -73,7 +73,7 @@ fn max_reviews_per_tick_saturates_instead_of_overflowing() {
     assert_eq!(cfg.max_reviews_per_tick, u32::MAX);
 }
 
-// --- OCI-required validation matrix (DAR §6.3) ---
+// --- OCI-required validation matrix ---
 
 #[test]
 fn matrix_absent_block_is_fine_on_trusted_host() {
@@ -96,7 +96,7 @@ fn matrix_enabled_false_block_is_inert_on_trusted_host() {
 #[test]
 fn matrix_trusted_host_error_survives_present_valid_sandbox() {
     // Cell 3: a sandbox: section does NOT soften the TrustedHost
-    // refusal — DAR §6.3 requires executor_mode to BE oci.
+    // refusal — requires executor_mode to BE oci.
     let err = load(&format!(
         "{}executor_mode: trusted_host\nsandbox:\n  image: \"{VALID_IMAGE}\"\n\
          auto_review:\n  enabled: true\n",
@@ -137,7 +137,7 @@ fn matrix_enabled_oci_valid_sandbox_is_the_ok_shape() {
     let ar = cfg.auto_review().expect("block resolved");
     assert!(ar.enabled);
     assert!(ar.draft_pull_requests);
-    // Issue #435: omitted require_ci_pass defaults ON.
+    // Omitted require_ci_pass defaults ON.
     assert!(ar.require_ci_pass);
 }
 
@@ -195,7 +195,7 @@ fn unknown_auto_review_key_is_rejected() {
     assert!(err.is_err(), "Phase-2 keys must fail at parse time");
 }
 
-// --- `ticket_label_investigation` removal (issue #382) ---
+// --- `ticket_label_investigation` removal ---
 //
 // The legacy key was removed; a config carrying it fails at parse time
 // with serde's generic unknown-field error — no special-casing, no
@@ -240,7 +240,7 @@ fn investigation_config_never_feeds_auto_review() {
     assert!(!cfg.auto_review().expect("block").enabled);
 }
 
-// --- `rerun_command` (DAR §17, issue #335) ---
+// --- `rerun_command` ---
 
 #[test]
 fn rerun_command_defaults_to_caduceus_review() {

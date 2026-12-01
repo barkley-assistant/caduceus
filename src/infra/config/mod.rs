@@ -64,7 +64,7 @@ pub const DEFAULT_TICKET_LABEL_CODE: &str = "autofix";
 pub const LEGACY_TICKET_LABEL_TRANSLATIONS: &[(&str, &str)] = &[("🤖 auto-fix", "autofix")];
 
 /// Translate explicitly-configured legacy emoji trigger labels to the
-/// canonical names at read time (DAR §12). Exact match only; any other
+/// canonical names at read time. Exact match only; any other
 /// value passes through untouched. Emits a one-time warn per translated
 /// field so operators know to update their config file.
 fn translate_legacy_ticket_labels(code: &mut String) {
@@ -86,10 +86,10 @@ pub const DEFAULT_WORKER_PARALLELISM: u32 = 1;
 /// Multiplier applied to `worker_parallelism` to derive the default
 /// `max_issues_per_tick` cap. Bounded but generous — a tick with
 /// `worker_parallelism: N` processes up to `N * 4` issues, leaving
-/// the rest for the next tick (issue #108).
+/// the rest for the next tick.
 pub const DEFAULT_MAX_ISSUES_PER_TICK_MULTIPLIER: u32 = 4;
 /// Multiplier applied to `worker_parallelism` to derive the default
-/// `max_reviews_per_tick` admission budget (DAR §5). Deliberately a
+/// `max_reviews_per_tick` admission budget. Deliberately a
 /// separate constant from `DEFAULT_MAX_ISSUES_PER_TICK_MULTIPLIER`
 /// so the two budgets can diverge without cross-talk.
 pub const DEFAULT_MAX_REVIEWS_PER_TICK_MULTIPLIER: u32 = 4;
@@ -103,7 +103,7 @@ pub const DEFAULT_CIRCUIT_BACKOFF_SECONDS: &[u64] = &[30, 120, 600];
 pub const DEFAULT_CIRCUIT_OPEN_INTERVAL_SECONDS: u64 = 1800;
 pub const DEFAULT_CIRCUIT_MAX_DEGRADED_SECONDS: u64 = 86400;
 pub const DEFAULT_DISCOVERY_MAX_PAGES: u32 = 20;
-/// Default trusted-comment re-review trigger (DAR §17, #335).
+/// Default trusted-comment re-review trigger.
 pub const DEFAULT_RERUN_COMMAND: &str = "/caduceus review";
 pub const DEFAULT_REPO_STORAGE_ROOT: &str = "repos";
 pub const DEFAULT_STATE_BACKEND: &str = "json";
@@ -203,7 +203,7 @@ pub struct RawSandboxResources {
 
 /// Resolved `auto_review:` section. `None` on `Config` means the block
 /// is absent — Auto Review is disabled and no downstream code may
-/// read it (DAR §5.2: Phase-1 contract is flag-based; the
+/// read it (default contract is flag-based; the
 /// `autoreview` GitHub label is reserved and INERT — no daemon code
 /// polls it, and PR eligibility never requires it).
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -213,30 +213,30 @@ pub struct AutoReviewConfig {
     /// revision in watched repos. Default `false`.
     pub enabled: bool,
     /// Review draft PRs. Default `false` (drafts are skipped with
-    /// `review_skipped_draft` per DAR §5.1).
+    /// `review_skipped_draft` per).
     pub draft_pull_requests: bool,
-    /// Trigger command for trusted-comment re-review (DAR §17, #335).
+    /// Trigger command for trusted-comment re-review.
     /// A PR comment line equal to this (case-insensitive,
     /// whitespace-normalized) from a `feedback_author_allowlist`
     /// author enqueues an explicit re-review of the current head SHA.
     /// Default `/caduceus review`. Validated non-empty and must start
     /// with `/`.
     pub rerun_command: String,
-    /// Per-repo fork trust policy (issue #337, Phase 2). `None` =
+    /// Per-repo fork trust policy. `None` =
     /// block absent = default OFF: every fork PR is skipped with
-    /// `review_skipped_fork_unsupported` (Phase-1 behaviour, DAR
-    /// §11.2). `Some` = the operator declared a `fork_policy:`
+    /// `review_skipped_fork_unsupported` (default behaviour).
+    /// `Some` = the operator declared a `fork_policy:`
     /// block; the resolved `allow_fork_prs` list names the watched
     /// repos opted INTO fork PR review via the quarantine fetch path.
     pub fork_policy: Option<ForkPolicy>,
-    /// How each review generation reaches the PR (issue #394).
+    /// How each review generation reaches the PR.
     /// `Update` (default) PATCHes the single sticky comment in place;
     /// `NewComment` publishes a fresh comment per generation, leaving
     /// history untouched. Absent key = `Update`; unknown value =
-    /// hard config error (the #380 lesson).
+    /// hard config error (the lesson).
     pub publication_mode: PublicationMode,
     /// Gate auto-review admission on green CI for the head SHA
-    /// (issue #435). Default `true`: admit only when combined
+    ///. Default `true`: admit only when combined
     /// statuses + check runs are success, or when no CI is reported
     /// at all. `false` restores fire-on-push admission.
     pub require_ci_pass: bool,
@@ -254,9 +254,9 @@ pub enum PublicationMode {
     NewComment,
 }
 
-/// Per-repo fork trust policy (issue #337, Phase 2). Default OFF:
+/// Per-repo fork trust policy. Default OFF:
 /// an absent or empty `allow_fork_prs` list means "no fork PRs
-/// allowed anywhere" — Phase-1 behaviour is preserved byte-for-byte
+/// allowed anywhere" — default behaviour is preserved byte-for-byte
 /// for every repo not listed.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -348,8 +348,8 @@ pub struct Config {
     /// Maximum number of concurrent worker processes. Default 1.
     pub worker_parallelism: u32,
     /// Maximum number of queue entries a single tick will claim
-    /// before returning (issue #108). `0` means unbounded — the
-    /// pre-#108 drain-the-queue behavior. Default
+    /// before returning. `0` means unbounded — the
+    /// earlier drain-the-queue behavior. Default
     /// `worker_parallelism * 4`, so unbounded is never accidental.
     /// The JoinSet drain still runs to completion on tick exit;
     /// this cap only stops claiming new entries and keeps
@@ -358,9 +358,9 @@ pub struct Config {
     pub max_issues_per_tick: u32,
     /// Per-tick admission budget for Auto Review targets — the
     /// maximum number of new PR head revisions a single tick admits
-    /// (DAR §5). Sibling of `max_issues_per_tick`. `0` means
+    ///. Sibling of `max_issues_per_tick`. `0` means
     /// unbounded. Default `worker_parallelism * 4`. Consumed by the
-    /// PR discovery step (#312); schema owned here.
+    /// PR discovery step; schema owned here.
     pub max_reviews_per_tick: u32,
     /// Maximum number of pages to follow during paginated API
     /// discovery. Default 20.
@@ -424,8 +424,8 @@ pub struct Config {
     /// Auto Review configuration. `None` = block absent = disabled;
     /// `Some` = the operator declared an `auto_review:` section (its
     /// `enabled` flag still defaults to `false`). The `autoreview`
-    /// GitHub label is reserved but inert in Phase 1 — no daemon code
-    /// polls it and PR eligibility never requires it (DAR §5.2).
+    /// GitHub label is reserved but inert — no daemon code
+    /// polls it and PR eligibility never requires it.
     pub auto_review: Option<AutoReviewConfig>,
 }
 
@@ -846,7 +846,7 @@ impl Config {
             errors.push("ticket_label_code must not be empty".to_string());
         }
         // Translate legacy emoji trigger labels to canonical values at
-        // read time (DAR §12). Exact match only; non-legacy values pass
+        // read time. Exact match only; non-legacy values pass
         // through untouched. Emits a one-time warn per translated field.
         translate_legacy_ticket_labels(&mut ticket_label_code);
         let remove_label_on_completion = raw.remove_label_on_completion.unwrap_or(true);
@@ -911,7 +911,7 @@ impl Config {
             Some(raw_sb) => Some(resolve_sandbox(raw_sb, &mut errors)),
         };
 
-        // Auto Review config (DAR §5.2, §6.3). Absent block ⇒ disabled.
+        // Auto Review config. Absent block ⇒ disabled.
         // Resolution order: block first, then the OCI-required check, so
         // a TrustedHost+enabled config fails with BOTH required changes
         // named before any other surface reads it.
@@ -919,7 +919,7 @@ impl Config {
             let rerun_command = raw_ar
                 .rerun_command
                 .unwrap_or_else(|| DEFAULT_RERUN_COMMAND.to_string());
-            // Validation (DAR §17, #335): the command must be a
+            // Validation: the command must be a
             // non-empty slash command. The `/` prefix mirrors the
             // slash-command convention and prevents an operator from
             // setting a bare word (`review`) that would match inside
@@ -934,9 +934,9 @@ impl Config {
                         .to_string(),
                 );
             }
-            // Fork trust policy (issue #337, Phase 2): resolve the
+            // Fork trust policy: resolve the
             // per-repo opt-in list. Absent block => None (default
-            // OFF, Phase-1 behaviour). Every slug must be
+            // OFF, default behaviour). Every slug must be
             // `owner/repo` shaped AND already listed in
             // `watched_repos` — an operator cannot opt a repo into
             // fork review the daemon never polls.
@@ -961,11 +961,11 @@ impl Config {
                 }
                 ForkPolicy { allow_fork_prs }
             });
-            // Publication mode (issue #394): how each review
+            // Publication mode: how each review
             // generation reaches the PR. Absent key => `Update`
             // (zero behavior change until opted in — same
             // default-preserving pattern as `fork_policy`); an
-            // unknown value is a HARD error (the #380 lesson —
+            // unknown value is a HARD error (the lesson —
             // never silently default). The placeholder keeps the
             // literal constructible; the errors vec fails the load
             // below.
@@ -986,7 +986,7 @@ impl Config {
                 rerun_command,
                 fork_policy,
                 publication_mode,
-                // Issue #435: default ON — skip red revisions.
+                // Default ON — skip red revisions.
                 require_ci_pass: raw_ar.require_ci_pass.unwrap_or(true),
             }
         });
@@ -1010,7 +1010,7 @@ impl Config {
         // Scheduler dispatch bounds. `worker_parallelism` caps
         // in-flight workers; `max_issues_per_tick` defaults to a
         // bounded multiple so a single cron tick never drains an
-        // unbounded queue (issue #108). Explicit `0` opts back into
+        // unbounded queue. Explicit `0` opts back into
         // the unbounded drain-the-queue behavior — never the
         // default.
         let worker_parallelism = raw.worker_parallelism.unwrap_or(DEFAULT_WORKER_PARALLELISM);
@@ -1023,7 +1023,7 @@ impl Config {
 
         // Circuit breaker config. Resolved and validated here so a
         // zero/empty value fails config load instead of loading
-        // silently (issue #357).
+        // silently.
         let circuit_failure_threshold = raw
             .circuit_failure_threshold
             .unwrap_or(DEFAULT_CIRCUIT_FAILURE_THRESHOLD);
@@ -1147,7 +1147,7 @@ impl Config {
     }
 
     /// Auto Review configuration. `None` = block absent = disabled.
-    /// (`#312`'s PR discovery step consumes this.)
+    /// (The PR discovery step consumes this.)
     pub fn auto_review(&self) -> Option<&AutoReviewConfig> {
         self.auto_review.as_ref()
     }
@@ -1535,7 +1535,7 @@ fn resolve_sandbox(raw: RawSandboxConfig, errors: &mut Vec<String>) -> SandboxCo
     }
     // `0` is a valid value and DISABLES the disk-pressure watchdog
     // (no sampling, no enforcement); any positive value is the
-    // free-space floor in MB (issue #245).
+    // free-space floor in MB.
     let reserved_host_disk_mb = raw
         .reserved_host_disk_mb
         .unwrap_or(DEFAULT_SANDBOX_RESERVED_HOST_DISK_MB);
@@ -1580,7 +1580,7 @@ fn resolve_sandbox_resources(
     // tmpfs_mb / shm_mb floors: zero would let the engine apply its
     // DEFAULT tmpfs size (`--tmpfs /tmp:size=0m` — Docker treats a
     // zero size as unbounded), which would silently weaken the
-    // bounded-tmpfs baseline (issue #245). Negatives are impossible
+    // bounded-tmpfs baseline. Negatives are impossible
     // (serde type error at parse time).
     let tmpfs_mb = raw.tmpfs_mb.unwrap_or(256);
     if tmpfs_mb < 1 {

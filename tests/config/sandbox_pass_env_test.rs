@@ -1,4 +1,4 @@
-//! Config-time `sandbox.pass_env` deny validation (issue #249; spec
+//! Config-time `sandbox.pass_env` deny validation (spec
 //! "Config-time pass_env deny validation", design D2).
 //!
 //! Every rejection is PRESENCE-INDEPENDENT: a denied credential name,

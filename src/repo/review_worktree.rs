@@ -3,7 +3,7 @@
 //!
 //! The issue-dispatch worktree path (`worktree::Worktree`, branch-based)
 //! is deliberately untouched: a review worktree is detached by
-//! construction (DAR §6.1 — no synthetic `IssueKey`, no branch name at
+//! construction (no synthetic `IssueKey`, no branch name at
 //! the type level) and **non-pushable by construction** — no
 //! `refs/heads/*` artefact is created and the create flow performs no
 //! push-side git operation; the mirror's `origin` remote is only ever
@@ -17,9 +17,9 @@
 //! The metadata sidecar (`review-worktree.json`, written once at
 //! materialisation) carries the frozen `ReviewTarget` context
 //! (`base_sha`, `base_ref`, the persisted `merge_base`) so the prompt
-//! builder (#303) and dispatch (#339) can read it without a live
+//! builder and dispatch can read it without a live
 //! handle — the merge-base (three-dot) diff is
-//! `git diff <merge_base> <head_sha>` (DAR §2.2).
+//! `git diff <merge_base> <head_sha>`.
 
 use std::path::{Path, PathBuf};
 
@@ -43,7 +43,7 @@ pub const REVIEW_WORKTREE_SCHEMA_VERSION: u32 = 1;
 
 /// Filename of the daemon-owned review-worktree metadata sidecar,
 /// written into the worktree root at materialisation. Daemon control
-/// file (DAR §10.2): the review integrity check digests it pre/post.
+/// file: the review integrity check digests it pre/post.
 pub const REVIEW_WORKTREE_METADATA_FILENAME: &str = "review-worktree.json";
 
 /// A disposable review worktree: detached HEAD at the exact PR head
@@ -58,7 +58,7 @@ pub struct ReviewWorktree {
     pub run_id: String,
     /// `<repo_storage_root>/worktrees/review/<owner>/<repo>/<run_id>/`
     pub path: PathBuf,
-    /// The exact PR head SHA checked out (identity, DAR §2.1).
+    /// The exact PR head SHA checked out (identity).
     pub head_sha: String,
     /// Metadata sidecar path: `<path>/review-worktree.json`.
     pub metadata_path: PathBuf,
@@ -66,8 +66,8 @@ pub struct ReviewWorktree {
     pub created_at: DateTime<Utc>,
 }
 
-/// Persisted review-worktree metadata (DAR §2.1 context). Written once
-/// at materialisation; read by #303 (merge-base diff) and #339.
+/// Persisted review-worktree metadata (context). Written once
+/// at materialisation; read by (merge-base diff) and.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[serde(rename_all = "snake_case")]
@@ -78,18 +78,18 @@ pub struct ReviewWorktreeMetadata {
     pub run_id: String,
     pub repository: RepositoryId,
     pub pull_request: u64,
-    /// Identity (DAR §2.1) — the exact checked-out SHA.
+    /// Identity — the exact checked-out SHA.
     pub head_sha: String,
     /// Context, frozen at admission; never a diff endpoint.
     pub base_sha: String,
     pub base_ref: String,
-    /// Persisted merge base (DAR §2.1) — the three-dot diff anchor.
+    /// Persisted merge base — the three-dot diff anchor.
     pub merge_base: String,
     pub created_at: DateTime<Utc>,
 }
 
 impl ReviewWorktree {
-    /// Materialise the review worktree for `target` (#299 primitive).
+    /// Materialise the review worktree for `target` (primitive).
     ///
     /// Flow: (1) validate inputs; (2) SHA-anchored re-fetch via
     /// `BareMirror::fetch_sha` (idempotent; surfaces
@@ -102,8 +102,8 @@ impl ReviewWorktree {
     /// (8) return the handle. A failure between (5) and (7) tears the
     /// worktree down — no half-materialised state.
     /// Create a review worktree against `mirror` at the standard
-    /// storage-root path (DAR §8.1 layout). Same-repo runs use this
-    /// entry point; fork runs (issue #337 Phase 2) use
+    /// storage-root path (layout). Same-repo runs use this
+    /// entry point; fork runs use
     /// [`Self::create_review_at_path`] so the quarantine mirror can
     /// materialise the worktree at the same canonical location.
     pub async fn create_review(
@@ -123,7 +123,7 @@ impl ReviewWorktree {
     }
 
     /// Create a review worktree at an EXPLICIT path — the seam the
-    /// fork-quarantine dispatch uses (issue #337 Phase 2): the
+    /// fork-quarantine dispatch uses: the
     /// quarantine clone sits under `<state_dir>/fork-quarantine/...`
     /// and cannot satisfy `review_worktree_path`'s mirror layout
     /// check, so the caller computes the canonical worktree path
@@ -143,7 +143,7 @@ impl ReviewWorktree {
         validate_run_id(run_id)?;
         crate::review::validate_review_target(target)?;
 
-        // D5: the SHA-anchored re-fetch happens before any path work;
+        // the SHA-anchored re-fetch happens before any path work;
         // HeadShaUnavailable surfaces at this boundary (AC 4).
         mirror.fetch_sha(runner, &target.head_sha).await?;
 
@@ -285,7 +285,7 @@ impl ReviewWorktree {
         Ok(handle)
     }
 
-    /// Load the persisted metadata sidecar (for #303/#339 and the
+    /// Load the persisted metadata sidecar (for and the
     /// reaper's orphan sweep).
     pub fn load_metadata(&self) -> CaduceusResult<ReviewWorktreeMetadata> {
         let raw = std::fs::read_to_string(&self.metadata_path).map_err(|err| {
@@ -362,7 +362,7 @@ impl ReviewWorktree {
 /// Canonical review-worktree root for a repo storage root:
 /// `<repo_storage_root>/worktrees/review`. Single source of truth for
 /// the directory shape — shared with the executor's host-path
-/// allow-list (#303, DAR §6.3), which admits PR-review worktrees only
+/// allow-list, which admits PR-review worktrees only
 /// under this root.
 pub fn review_worktrees_root(repo_storage_root: &Path) -> PathBuf {
     repo_storage_root.join("worktrees").join("review")
@@ -370,12 +370,12 @@ pub fn review_worktrees_root(repo_storage_root: &Path) -> PathBuf {
 
 /// Resolve the canonical review worktree path from an explicit
 /// storage root: `<repo_storage_root>/worktrees/review/<owner>/<repo>/
-/// <run_id>/`. The fork-quarantine dispatch (issue #337 Phase 2) uses
+/// <run_id>/`. The fork-quarantine dispatch uses
 /// this because the quarantine mirror lives under
 /// `<state_dir>/fork-quarantine/...` — outside the mirror layout
 /// `review_worktree_path` requires — while the worktree must still
 /// land in the canonical review-worktree root (the executor's
-/// host-path allow-list admits only that root, DAR §6.3).
+/// host-path allow-list admits only that root).
 pub fn review_worktree_path_from_root(
     repo_storage_root: &Path,
     owner: &str,
@@ -499,7 +499,7 @@ fn validate_review_worktree_metadata(meta: &ReviewWorktreeMetadata) -> CaduceusR
 }
 
 /// Sweep stale review worktrees across the configured repositories
-/// (DAR §15, AC 5 second half).
+/// (AC 5 second half).
 ///
 /// For each watched repo the sweep:
 ///

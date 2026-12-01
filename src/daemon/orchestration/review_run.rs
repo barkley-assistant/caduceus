@@ -11,8 +11,8 @@ use crate::review::ReviewTarget;
 use crate::state::review::{ReviewClaimToken, ReviewPhase, ReviewStore};
 use crate::worktree::GitRunner;
 
-// ReviewRunGuard — async cleanup primitive for review claims (issue
-// #339). Mirrors `ActiveRunGuard` but is ReviewStore/ReviewTarget
+// ReviewRunGuard — async cleanup primitive for review claims.
+// Mirrors `ActiveRunGuard` but is ReviewStore/ReviewTarget
 // bound: issue claims are IssueKey/ClaimToken bound and the two must
 // never mix (claim files live in separate directories by contract).
 
@@ -23,19 +23,19 @@ use crate::worktree::GitRunner;
 /// * the optional [`ReviewWorktree`] (set after `attach_worktree`),
 ///   torn down on every `finish_*` route EXCEPT the Terminal
 ///   NeedsAttention routes (the preserved worktree is forensic
-///   evidence, DAR §8.1),
+///   evidence),
 /// * the optional [`ForkQuarantine`] (set after
-///   `attach_quarantine` on fork runs, #337 Phase 2), torn down on
+///   `attach_quarantine` on fork runs), torn down on
 ///   the TERMINAL `finish_*` routes only — Done, Skipped,
 ///   NeedsAttention, mutation-violation, and the terminal `Failed`
 ///   arm of `finish_retry`. The requeue routes (retry→Queued,
 ///   infrastructure, cancellation) deliberately KEEP the
 ///   quarantine: removing it on a non-terminal route would make the
 ///   retried fork claim fall back to the production-mirror path
-///   (DAR §11.2, plan §3.2 — the quarantine is removed at terminal
+///   (plan — the quarantine is removed at terminal
 ///   status; the production mirror is never consulted for fork
-///   runs). The quarantine is a throwaway object store (#337 Phase
-///   2) and must not linger past the run; per plan §3.2 its removal
+///   runs). The quarantine is a throwaway object store (Phase
+///   2) and must not linger past the run; per plan its removal
 ///   also force-removes any worktree registered to it, so a fork
 ///   run that lands in NeedsAttention loses the worktree files with
 ///   the quarantine (the "preserved worktree" forensic property
@@ -137,11 +137,11 @@ impl ReviewRunGuard {
         *slot = Some(worktree);
     }
 
-    /// Persist the fork-quarantine handle on the guard (fork runs,
-    /// #337 Phase 2). The TERMINAL `finish_*` routes tear it down
+    /// Persist the fork-quarantine handle on the guard (fork runs).
+    /// The TERMINAL `finish_*` routes tear it down
     /// via [`Self::teardown_quarantine_if_attached`]; the requeue
     /// routes keep it so a retried fork claim reuses the quarantine
-    /// (DAR §11.2, plan §3.2).
+    /// (plan).
     pub async fn attach_quarantine(&self, quarantine: ForkQuarantine) {
         let mut slot = self.quarantine.lock().await;
         *slot = Some(quarantine);
@@ -188,13 +188,13 @@ impl ReviewRunGuard {
 
     /// Retry-or-fail terminal transition. Increments `attempts` and
     /// either returns to `Queued` (with backoff) or transitions to
-    /// terminal `Failed` (DAR §8.1 Worker row). The new phase is
+    /// terminal `Failed` (Worker row). The new phase is
     /// returned so the orchestrator can log without re-reading state.
     pub async fn finish_retry(&mut self, error: &str, budget: u32) -> CaduceusResult<ReviewPhase> {
         self.teardown_worktree_if_attached().await;
         let claim = self.take_claim();
         let new_phase = self.store.retry_or_fail_review(claim, error, budget)?;
-        // Terminal-only quarantine teardown (DAR §11.2, plan §3.2):
+        // Terminal-only quarantine teardown (plan):
         // a requeued retry (`Queued`) must KEEP the quarantine clone
         // so the next claim reuses it instead of falling back to the
         // production-mirror path; only the terminal `Failed`
@@ -206,7 +206,7 @@ impl ReviewRunGuard {
         Ok(new_phase)
     }
 
-    /// Quiet-skip transition (DAR §8.1 skip rows: unavailable head
+    /// Quiet-skip transition (skip rows: unavailable head
     /// SHA, gone PR, oversized diff). The worktree is torn down
     /// before the claim is released.
     pub async fn finish_skip(&mut self, reason: &str) -> CaduceusResult<()> {
@@ -224,7 +224,7 @@ impl ReviewRunGuard {
     /// the claim is released. `not_before` is the configured
     /// `retry_backoff_seconds` window; `attempts` is NOT incremented.
     /// The fork quarantine is deliberately KEPT on this requeue
-    /// route (DAR §11.2, plan §3.2): a retried fork claim must reuse
+    /// route (plan): a retried fork claim must reuse
     /// the clone, never the production mirror.
     pub async fn finish_infrastructure(
         &mut self,
@@ -241,8 +241,8 @@ impl ReviewRunGuard {
 
     /// Terminal NeedsAttention transition. The worktree is
     /// deliberately NOT torn down: `route_review_to_needs_attention`
-    /// documents the preserved worktree as forensic evidence (DAR
-    /// §8.1 Terminal row) — the review GC reclaims it by age. The
+    /// documents the preserved worktree as forensic evidence (
+    /// Terminal row) — the review GC reclaims it by age. The
     /// claim is released after the route so a later `queue reset` is
     /// not blocked by a stale claim file.
     pub async fn finish_needs_attention(
@@ -259,7 +259,7 @@ impl ReviewRunGuard {
         Ok(())
     }
 
-    /// Terminal mutation-violation route (DAR §8.1, §10; #306): emits
+    /// Terminal mutation-violation route: emits
     /// the `review_mutation_violation` event and routes to
     /// NeedsAttention with the preserved worktree as the hint. Same
     /// no-teardown contract as [`finish_needs_attention`]. Only valid
@@ -285,7 +285,7 @@ impl ReviewRunGuard {
     /// timeout-driven drain lands here. The worktree is torn down;
     /// the entry is requeued with `not_before = now` so the next tick
     /// is immediately eligible. The fork quarantine is deliberately
-    /// KEPT (DAR §11.2, plan §3.2): the requeue is non-terminal, so
+    /// KEPT (plan): the requeue is non-terminal, so
     /// the retried fork claim must still find and reuse the clone.
     pub async fn finish_cancelled(&mut self) -> CaduceusResult<()> {
         self.teardown_worktree_if_attached().await;
@@ -305,7 +305,7 @@ impl ReviewRunGuard {
     /// infrastructure, cancellation) deliberately do NOT call this:
     /// removing the quarantine on a non-terminal route would make
     /// the retried fork claim fall back to the production-mirror
-    /// path (DAR §11.2, plan §3.2). On the terminal routes the
+    /// path (plan). On the terminal routes the
     /// worktree itself is preserved for forensics (NeedsAttention)
     /// while the quarantine clone — a throwaway object store, not
     /// evidence — is removed. Idempotent: a missing clone or no

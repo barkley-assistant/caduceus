@@ -1,5 +1,4 @@
-//! Production independence contract (isolation requirement I11, D6,
-//! D7).
+//! Production independence contract (isolation requirement I11).
 //!
 //! The production executor (`src/`) must never reference the reference
 //! image name, path, or scripts: the image is a test fixture and

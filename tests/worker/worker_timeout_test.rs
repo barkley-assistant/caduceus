@@ -382,7 +382,7 @@ while :; do sleep 1; done
     fixtures::assert_no_survivors(&worker_pids);
 }
 
-// 3.5 — supervise returns within timeout+grace (AC-05)
+// 3.5 — supervise returns within timeout+grace
 
 #[test]
 fn test_timeout_returns_within_bounds() {

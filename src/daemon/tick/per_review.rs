@@ -1,17 +1,16 @@
-//! Claim-side review dispatch (issue #339, DAR §6.1–6.2, §8.1).
+//! Claim-side review dispatch.
 //!
 //! [`run_review_claim`] is the review counterpart of `run_claim`
 //! (`src/daemon/tick/per_claim.rs`): the step-6 drain loop
 //! (`src/daemon/tick/mod.rs`) claims review entries via
 //! `ReviewStore::acquire_next_review` and spawns this function. It
 //! operates on a [`ClaimedReview`] + [`ReviewRunGuard`] — never on
-//! the issue-shaped `ActiveRunGuard` (DAR §4.1: review identity never
+//! the issue-shaped `ActiveRunGuard` (review identity never
 //! enters `IssueKey`; claim files never mix).
 //!
-//! Routing contract (DAR §8.1):
+//! Routing contract:
 //!
 //! | Condition | Error | Route |
-//! |---|---|---|
 //! | Worker exit / missing result / `status:failure` / validation reject | `Worker` / `ReviewSchemaVersion` | retry (budget burns) |
 //! | Mutation violation post-run | `ReviewSourceMutation` | Terminal (NeedsAttention, worktree KEPT) |
 //! | Head SHA gone at mirror fetch | `HeadShaUnavailable` | fourth route → `finish_skip` |
@@ -20,7 +19,7 @@
 //! | Valid result | none | history append + `complete_review` |
 //! | Infra (transport, git, IO, OCI) | `Infrastructure` | `finish_infrastructure` |
 //!
-//! Result path (DAR §6.2): the daemon reads the worker result
+//! Result path: the daemon reads the worker result
 //! EXCLUSIVELY from `ExecutorOutcome.result_path` — OCI:
 //! `<state_dir>/oci-runs/<run_id>/output/worker-result.json`;
 //! TrustedHost: `<worktree>/worker-result.json`. No legacy fallback,
@@ -57,27 +56,25 @@ use super::awaiting_review::{outcome_for_class, quiet_skip_kind, QuietSkipKind};
 /// ride into the spawned drain task ('static).
 pub type RemoteResolver = Arc<dyn Fn(&str, &str) -> CaduceusResult<String> + Send + Sync>;
 
-// ---------------------------------------------------------------------------
-// DAR §13 dispatch events (owners: #339)
-// ---------------------------------------------------------------------------
+// Dispatch events (owners:)
 
-/// DAR §13 dispatch event: the review run was dispatched to the
+/// Dispatch event: the review run was dispatched to the
 /// executor.
 pub const REVIEW_STARTED_EVENT: &str = "review_started";
-/// DAR §13 dispatch event: the worker completed a valid result.
+/// Dispatch event: the worker completed a valid result.
 pub const REVIEW_WORKER_COMPLETED_EVENT: &str = "review_worker_completed";
-/// DAR §13 dispatch event: execution failed (worker-attributable).
+/// Dispatch event: execution failed (worker-attributable).
 pub const REVIEW_EXECUTION_FAILED_EVENT: &str = "review_execution_failed";
-/// DAR §13 dispatch event: a retry was scheduled (attempts < budget).
+/// Dispatch event: a retry was scheduled (attempts < budget).
 pub const REVIEW_RETRY_SCHEDULED_EVENT: &str = "review_retry_scheduled";
-/// DAR §13 dispatch event: the review passed (verdict Pass).
+/// Dispatch event: the review passed (verdict Pass).
 pub const REVIEW_PASSED_EVENT: &str = "review_passed";
-/// DAR §13 dispatch event: the review failed (verdict Fail) —
+/// Dispatch event: the review failed (verdict Fail) —
 /// deliberately distinct from `review_execution_failed`.
 pub const REVIEW_FAILED_VERDICT_EVENT: &str = "review_failed_verdict";
-/// DAR §13 dispatch event: head SHA unavailable → quiet skip.
+/// Dispatch event: head SHA unavailable → quiet skip.
 pub const REVIEW_SKIPPED_HEAD_SHA_UNAVAILABLE_EVENT: &str = "review_skipped_head_sha_unavailable";
-/// Builder-chosen event (DAR §13 does not name it): PR 404 /
+/// Builder-chosen event (does not name it): PR 404 /
 /// closed-unmerged between admission and claim → quiet skip. The
 /// `reason` field is `pr_not_found` | `closed_unmerged`.
 pub const REVIEW_SKIPPED_PR_GONE_EVENT: &str = "review_skipped_pr_gone";
@@ -180,9 +177,7 @@ fn emit_skipped_pr_gone(target: &ReviewTarget, run_id: &str, reason: &str) {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Review-side router (the DAR §8.1 routing table, review guard)
-// ---------------------------------------------------------------------------
+// Review-side router (the routing table, review guard)
 
 /// The review counterpart of `handle_infra_or_retry`. Same
 /// four-route fan-out, operating on a [`ReviewRunGuard`]:
@@ -206,8 +201,8 @@ pub(crate) async fn handle_review_infra_or_retry(
     // the claim out of the guard (`run_id()` panics after `take`).
     let run_id = guard.run_id().to_string();
 
-    // Fourth route (issue #339): quiet skip BEFORE the three-route
-    // fan-out (DAR §8.1). The variant match is shared with the issue
+    // Fourth route: quiet skip BEFORE the three-route
+    // fan-out. The variant match is shared with the issue
     // router (`quiet_skip_kind`) so the skip conditions live in ONE
     // place.
     if let Some(kind) = quiet_skip_kind(err) {
@@ -227,7 +222,7 @@ pub(crate) async fn handle_review_infra_or_retry(
         if matches!(err, CaduceusError::ReviewSourceMutation { .. }) {
             // Emits `review_mutation_violation` + routes to
             // NeedsAttention; the worktree is kept as forensic
-            // evidence (DAR §8.1). Attempts NOT incremented.
+            // evidence. Attempts NOT incremented.
             guard.finish_mutation_violation(err).await?;
         } else {
             guard
@@ -270,14 +265,14 @@ fn map_review_phase_to_outcome(phase: ReviewPhase) -> TickOutcome {
 // Claim-side pipeline
 // ---------------------------------------------------------------------------
 
-/// Run one review claim end-to-end (DAR §6.1–6.2, §8.1). The drain
+/// Run one review claim end-to-end. The drain
 /// loop has already claimed `claimed` (the entry is `InProgress` and
 /// the claim file exists); every fallible step classifies and routes
 /// through [`handle_review_infra_or_retry`] so the entry always
 /// reaches a terminal transition or a backoff requeue.
 ///
 /// `resolve_remote` derives the git remote URL for a repo — the tick
-/// passes `git_https_remote(&cfg.api_base, ..)`; tests inject a
+/// passes `git_https_remote(&cfg.api_base,..)`; tests inject a
 /// `file://` resolver (mirror of `poll_review_step`'s seam).
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_review_claim(
@@ -297,7 +292,7 @@ pub(crate) async fn run_review_claim(
     let runner = services.git.runner().clone();
 
     // 1. Fetch the PR wire row. 404 maps to `Ok(None)` in the
-    //    transport (auto-review gone-state B, §9.3) → gone skip;
+    //    transport (auto-review gone-state B) → gone skip;
     //    closed-unmerged → gone skip; every other error classifies
     //    and routes normally.
     let pr = match fetch_pull_request(
@@ -330,14 +325,14 @@ pub(crate) async fn run_review_claim(
     }
 
     // 2. Resolve the mirror that materialises the review worktree.
-    //    A fork run (#337 Phase 2) routes through the per-PR
+    //    A fork run routes through the per-PR
     //    quarantine clone: `ForkQuarantine::find_for_target` locates
     //    the clone under `<state_dir>/fork-quarantine/` created at
     //    admission; the worktree is created against it at the
     //    canonical `<repo_storage_root>/worktrees/review/...` path,
     //    and the quarantine is attached to the guard so every
-    //    terminal route removes it. Non-fork runs keep the Phase-1
-    //    single-origin mirror path (DAR §11.2, byte-for-byte).
+    //    terminal route removes it. Non-fork runs keep the
+    //    single-origin mirror path (byte-for-byte).
     let quarantine = ForkQuarantine::find_for_target(guard.state_dir(), &target);
 
     let worktree = if let Some(quarantine) = &quarantine {
@@ -403,7 +398,7 @@ pub(crate) async fn run_review_claim(
         guard.attach_quarantine(quarantine.clone()).await;
     }
 
-    // 4. Compute the merge-base diff (DAR §2.2): review scope is
+    // 4. Compute the merge-base diff: review scope is
     //    ALWAYS `git diff <merge_base> <head_sha>`. The RAW runner
     //    variant is required — `run_args`'s stdout is capped at
     //    `GIT_OUTPUT_BYTE_CAP` (32 KiB), and the prompt builder's
@@ -443,7 +438,7 @@ pub(crate) async fn run_review_claim(
     let diff = String::from_utf8_lossy(&diff_output.stdout).into_owned();
 
     // 5. Assemble the PR discussion window (oldest → newest, capped;
-    //    the prompt builder tail-samples over its budget, DAR §7.1).
+    //    the prompt builder tail-samples over its budget).
     let discussion = match fetch_review_discussion(
         client.as_ref(),
         &target.repository.owner,
@@ -460,15 +455,15 @@ pub(crate) async fn run_review_claim(
     };
 
     // 6. Build the review prompt. An oversized diff is NOT an error:
-    //    deterministically unreviewable → direct skip (DAR §7.1),
+    //    deterministically unreviewable → direct skip,
     //    never the retry path.
     let prompt_input = ReviewPromptInput {
         target: &target,
         pr: &pr,
         diff: &diff,
-        // Minimal repo-context assembly for #339: an empty section
+        // Minimal repo-context assembly: an empty section
         // renders as a header-only block; per-file excerpt sampling
-        // is a Phase-2 extension seam (§17).
+        // is an extension seam.
         repo_context: "",
         discussion: &discussion,
         worker_instruction: cfg.worker_instruction.as_str(),
@@ -498,7 +493,7 @@ pub(crate) async fn run_review_claim(
         return handle_review_infra_or_retry(cfg, guard, &err, class).await;
     }
 
-    // 7. Capture the pre-run control-file digests (DAR §10.2).
+    // 7. Capture the pre-run control-file digests.
     let pre_digests = match capture_control_file_digests(&worktree.path) {
         Ok(d) => d,
         Err(err) => {
@@ -525,7 +520,7 @@ pub(crate) async fn run_review_claim(
         target: crate::executor::WorkTarget::PullRequest(target.clone()),
         worktree: worktree.path.clone(),
         run_id: run_id.clone(),
-        // Reviews carry no issue context (DAR §6.1): the PR arm
+        // Reviews carry no issue context: the PR arm
         // passes `context_json` through to CADUCEUS_CONTEXT_JSON
         // verbatim, and the empty object is the documented default.
         context_json: "{}".to_string(),
@@ -552,7 +547,7 @@ pub(crate) async fn run_review_claim(
     let host_result_path = exec_outcome.result_path.clone();
 
     // 9. Enforce the read-only contract on EVERY post-exit path,
-    //    BEFORE result acceptance (DAR §10). A detected mutation is
+    //    BEFORE result acceptance. A detected mutation is
     //    Terminal — the worktree is kept as forensic evidence.
     if let Err(err) =
         crate::repo::enforce_review_read_only(&runner, &worktree.path, &pre_digests).await
@@ -566,10 +561,10 @@ pub(crate) async fn run_review_claim(
     }
 
     // 10. Read the worker result EXCLUSIVELY from the mode-correct
-    //     path (DAR §6.2). No legacy fallback, no synthesized result:
+    //     path. No legacy fallback, no synthesized result:
     //     a missing/unparseable result is an execution failure
     //     through the retry budget. A `status: failure` document is a
-    //     VALID parse whose execution failed → retry (DAR §8).
+    //     VALID parse whose execution failed → retry.
     let result = match crate::worker::parse_review_result_file(&host_result_path) {
         Ok(result) => result,
         Err(err) => {
@@ -589,11 +584,11 @@ pub(crate) async fn run_review_claim(
         return handle_review_infra_or_retry(cfg, guard, &err, class).await;
     }
 
-    // 11. Persist the durable result (DAR §4.3): the history row is
+    // 11. Persist the durable result: the history row is
     //     written BEFORE any publication. The 5.6 poller derives due
     //     finalizations from history + state, so no explicit enqueue
     //     is needed. The finalizer updates ReviewState and publishes
-    //     the sticky comment (#310).
+    //     the sticky comment.
     let result_json = match serde_json::to_string(&result) {
         Ok(json) => json,
         Err(err) => {
@@ -617,8 +612,8 @@ pub(crate) async fn run_review_claim(
     }
 
     // 11.5. Persist the completion observation BEFORE the terminal
-    //      transition (gate #333 finding 1). Discovery dedup reads
-    //      `ReviewState.last_reviewed_head_sha` (DAR §4.3), which the
+    //      transition (gate finding 1). Discovery dedup reads
+    //      `ReviewState.last_reviewed_head_sha`, which the
     //      finalizer only writes at publication. Without this write,
     //      the moment an entry completes (Done + history row) the NEXT
     //      tick's 5.5 re-admits the identical head SHA — generation
@@ -627,7 +622,7 @@ pub(crate) async fn run_review_claim(
     //      sticky comment ever published. Writing here makes dedup
     //      hold from completion onward: `save_review_state`
     //      CAS-rejects generation regressions, so a late-completing
-    //      older run cannot regress the pointer (DAR §9.4); the
+    //      older run cannot regress the pointer; the
     //      finalizer's later saves are idempotent overwrites.
     if let Some(mut current) = review_store.review_state(&target.repository, target.pull_request)? {
         if current.review_generation == claimed.entry.review_generation {
@@ -652,13 +647,13 @@ pub(crate) async fn run_review_claim(
         Some(Verdict::Pass) => emit_passed(&target, &run_id),
         Some(Verdict::Fail) => emit_failed_verdict(&target, &run_id),
         // status == Success guarantees `review` is present (the
-        // #305 validator enforces the iff-rule at parse time).
+        // Validator enforces the iff-rule at parse time).
         None => {}
     }
     Ok(TickOutcome::Processed)
 }
 
-/// Assemble the PR discussion window for the prompt (DAR §7 section
+/// Assemble the PR discussion window for the prompt (section
 /// 6): the PR's issue-comments, oldest → newest, capped at the same
 /// retention limit as the issue path, rendered as
 /// `@author:\n<body>\n\n` blocks. The prompt builder tail-samples
@@ -715,7 +710,7 @@ struct ReviewCommentUserWire {
 
 /// Test seam: the review-side router with an explicit config,
 /// mirroring `handle_infra_or_retry_for_tests` for the issue guard.
-/// Public so integration tests can prove the DAR §8.1 routing
+/// Public so integration tests can prove the routing
 /// boundaries without owning a runtime.
 pub async fn handle_review_infra_or_retry_for_tests(
     cfg: Config,

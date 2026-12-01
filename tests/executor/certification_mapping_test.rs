@@ -1,4 +1,4 @@
-//! Certification suite self-check (issue #252): every issue checklist
+//! Certification suite self-check: every issue checklist
 //! item must map to a named test. The mapping below is the single
 //! source of truth for the checklist→test table; it is asserted here
 //! (each mapped function name must actually exist in the suite source)
@@ -10,7 +10,7 @@
 //!
 //! Convention for `fn_name` entries: the exact `fn` name as it
 //! appears in the source file. "EXISTING" = already present before
-//! issue #252; "NEW" = added by the live certification suite.
+//!; "NEW" = added by the live certification suite.
 
 /// (checklist item, test function name).
 const MAPPING: &[(&str, &str)] = &[
@@ -29,7 +29,7 @@ const MAPPING: &[(&str, &str)] = &[
         ".git does not reveal daemon Git metadata",
         "git_shadow_read_sees_only_shadow",
     ),
-    // 3b. git commit/push denied via the RO .git shadow (DAR §6.4)
+    // 3b. git commit/push denied via the RO .git shadow
     (
         "git metadata mutation denied via RO .git shadow",
         "git_metadata_mutation_denied_via_ro_shadow_live",

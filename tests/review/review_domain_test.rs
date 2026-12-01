@@ -1,4 +1,4 @@
-//! Auto Review domain types (issue #292).
+//! Auto Review domain types.
 //!
 //! Acceptance coverage:
 //!
@@ -296,7 +296,7 @@ fn findings_order_preserved_verbatim_through_round_trip() {
 
 #[test]
 fn review_result_serialization_is_deterministic() {
-    // Byte-identical re-publish (DAR §9.2) starts here: serialize →
+    // Byte-identical re-publish starts here: serialize →
     // parse → serialize must be a fixed point.
     let result = result_with_findings(vec![
         finding(Severity::Blocking, "x"),

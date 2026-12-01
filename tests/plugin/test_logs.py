@@ -1,4 +1,4 @@
-"""``hermes caduceus logs`` wrapper tests (issue #416).
+"""``hermes caduceus logs`` wrapper tests.
 
 The wrapper-owned ``logs`` subcommand surfaces the three diagnostic
 files the daemon writes under the state dir — ``processor.log`` (the

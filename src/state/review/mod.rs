@@ -1,4 +1,4 @@
-//! Review-era persistence (issue #295, DAR §4.1-4.3).
+//! Review-era persistence.
 //!
 //! Sibling stores live beside the issue queue, each with a JSON mirror
 //! file and a SQLite table in the same `state.db`:
@@ -12,7 +12,7 @@
 //!   identity = `review_run_id`, unique per completed run;
 //!   `(repo, pr, head_sha)` is deliberately NOT unique;
 //! - CI-failure rejection set (`review_ci_rejections.json` /
-//!   `review_ci_rejections`, issue #435) — head SHAs skipped
+//!   `review_ci_rejections`) — head SHAs skipped
 //!   durably after a red CI gate.
 //!
 //! Version policy: these files are born at v1 in the same change as
@@ -50,6 +50,11 @@ pub use history::{ReviewHistoryFile, ReviewHistoryRow};
 pub use queue::{
     EnqueueReason, ReviewEnqueueOutcome, ReviewPhase, ReviewQueueEntry, ReviewQueueState,
 };
+pub(crate) use state::{
+    load_ci_rejections_json, load_history_json, load_queue_json, load_state_map_json,
+    persist_ci_rejections_sqlite, persist_history_sqlite, persist_queue_sqlite,
+    persist_state_map_sqlite,
+};
 pub use state::{
     parse_review_ci_rejections, parse_review_history, parse_review_queue_state,
     parse_review_state_map, serialize_review_ci_rejections, serialize_review_history,
@@ -68,7 +73,7 @@ pub const REVIEW_STATE_FILE_VERSION: u32 = 1;
 /// first reader in this change.
 pub const REVIEW_HISTORY_FILE_VERSION: u32 = 1;
 /// Envelope version of `review_ci_rejections.json`. Born at v1 with
-/// its first reader (issue #435).
+/// its first reader.
 pub const REVIEW_CI_REJECTIONS_FILE_VERSION: u32 = 1;
 /// On-disk format of a review claim file.
 pub const REVIEW_CLAIM_FILE_VERSION: u32 = 1;
@@ -181,7 +186,7 @@ pub(crate) fn bounded_string(
 /// JSON object carrying an integer `schema_version` — corruption is
 /// caught at append time by the writer, not the reader.
 /// Current-version rows must parse as a full `ReviewResult`; older
-/// versions are accepted as opaque, read-only blobs (DAR §4.3: old
+/// versions are accepted as opaque, read-only blobs (old
 /// versions are never back-migrated).
 pub(crate) fn validate_history_row(row: &ReviewHistoryRow) -> CaduceusResult<()> {
     const SCOPE: &str = "<review-history>";

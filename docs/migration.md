@@ -94,3 +94,39 @@ binary at all.
 Parse-compat for old investigation rows lives in
 `src/state/queue/legacy_investigation.rs`. Do not delete it while any supported
 upgrade path from a pre-2.0.0 store remains.
+
+## Switching the state backend to SQLite
+
+Use this when the operator config still has `state_backend: json` (or the
+default) and you want Caduceus to own queue, meta, and Auto Review state in
+`state.db`.
+
+1. **Stop the daemon.**
+2. Optional: `caduceus queue show` and inspect review status so you know what
+   will move.
+3. Dry-run, then migrate:
+   ```bash
+   caduceus migrate-state --to-sqlite --dry-run
+   caduceus migrate-state --to-sqlite
+   ```
+4. Confirm the CLI summary lists issue entries plus review row counts
+   (queue / state / history / CI rejections). Non-empty review tables already
+   present in SQLite are skipped and named in the summary.
+
+What moves:
+
+- `state.json` → `queue_entries`
+- `state_meta.json` → `state_meta`
+- `review_queue.json` → `review_queue_entries`
+- `review_state.json` → `review_state` (preserves `last_reviewed_head_sha`)
+- `review_history.json` → `review_history`
+- `review_ci_rejections.json` → `review_ci_rejections`
+
+JSON files remain on disk as backups. `review-claims/` is shared by both
+backends and is not copied. When a config path resolves (`CADUCEUS_CONFIG` or
+`$HERMES_HOME/config.yaml`), the migrator writes `state_backend: sqlite`
+atomically.
+
+Rollback: set `state_backend: json` again and restart. Do not delete the JSON
+sidecars if you may need them. Schema-10 SQLite stores will not open on older
+binaries that predate the review tables.

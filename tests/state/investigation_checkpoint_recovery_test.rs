@@ -1,5 +1,5 @@
 //! Crash-recovery regression tests for the investigation finalization
-//! checkpoints (issue #120).
+//! checkpoints.
 //!
 //! The investigation path persists `InvestigationReady` before the
 //! findings comment POST and `InvestigationCommented` after it
