@@ -15,7 +15,7 @@
 //! Labels, keys, values, and line shapes are identical in BOTH modes:
 //! interactive mode only adds SGR wrappers, a leading glyph, alignment
 //! padding, and line breaks. The policy mirrors the wrapper's
-//! `_display.py` (issue #412) so the binary and the Hermes plugin doctor
+//! `_display.py` so the binary and the Hermes plugin doctor
 //! behave the same way.
 //!
 //! The two queue-surface renderers live here (not in the binary crate's
@@ -57,7 +57,7 @@ pub const RESET: &str = "\x1b[0m";
 /// One status vocabulary row: the interactive glyph, the ASCII fallback
 /// used where a marker is required in both modes, and the SGR colour.
 ///
-/// Mirrors `_display.py::_STATUS_VOCAB` (issue #412): the wrapper doctor
+/// Mirrors `_display.py::_STATUS_VOCAB`: the wrapper doctor
 /// and this CLI share one presentation policy. The five renderers that
 /// fall under the plain-mode byte contract emit no marker in plain mode —
 /// the status word itself (`pass`, `fail`, `failed`, `needs_attention`)

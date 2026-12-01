@@ -63,7 +63,7 @@ fn prompt_contains_all_required_sections() {
 
 #[test]
 fn prompt_uses_code_contract_and_legacy_label_renders_verbatim() {
-    // N+1 (issue #331): investigation prompts were removed; every
+    // V2.0.0: investigation prompts were removed; every
     // admitted ticket renders the code contract. The retained
     // `TicketType::Investigation` variant still maps to its display
     // string (parse compat for surviving rows), but the body is the

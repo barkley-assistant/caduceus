@@ -1,4 +1,4 @@
-//! Review publication finalizer tests (issue #310, DAR §9.1–9.4, §15).
+//! Review publication finalizer tests.
 //!
 //! Coverage:
 //!
@@ -290,7 +290,7 @@ async fn closed_unmerged_is_quiet_skip_with_event() {
     drop(guard);
 
     assert_eq!(outcome, FinalizeOutcome::SkippedClosedUnmerged);
-    // Quiet skip + structured event (DAR §9.3 row C).
+    // Quiet skip + structured event (row C).
     let body = std::fs::read_to_string(&capture).expect("read capture file");
     assert!(
         body.contains("review_skipped_pr_closed_unmerged"),
@@ -428,9 +428,7 @@ async fn github_failure_lands_in_failed_retryable_with_backoff() {
     assert_eq!(state.publication_attempt_count, 2, "retried once");
 }
 
-// ---------------------------------------------------------------------------
-// #385: a 304 on the lifecycle poll must publish, not retry forever
-// ---------------------------------------------------------------------------
+// A 304 on the lifecycle poll must publish, not retry forever
 
 /// Mount the PR lifecycle endpoint as a two-arm conditional GET:
 /// 200 + ETag for the unconditional request, 304 for the re-GET.
@@ -486,7 +484,7 @@ async fn lifecycle_poll_304_replay_publishes_instead_of_retrying() {
 
     // The finalizer's first GitHub call now 304s. It must parse the
     // cached body and publish — NOT land in failed_retryable (the
-    // #385 symptom: publication_state stuck, comment never posts).
+    // Symptom: publication_state stuck, comment never posts).
     let outcome = finalize_review(&client, &cfg, &store, &due(1), now())
         .await
         .expect("finalize step completes");
@@ -590,8 +588,8 @@ async fn crashed_publishing_claim_resumes_and_publishes() {
         vec![serde_json::json!([serde_json::json!({
             "id": 99,
             // The marker scan matches the UNTAGGED legacy prefix in the
-            // list body (the search is generation-aware from #394 Task
-            // 3; pre-#394 comments parse as gen 0). The GET below
+            // list body (the search is generation-aware Task
+            // 3; earlier comments parse as gen 0). The GET below
             // returns the freshly-rendered body — the byte-identical
             // compare target.
             "body": format!("an older review body\n{REVIEW_MARKER}"),
@@ -752,12 +750,10 @@ fn backoff_schedule_is_exponential_with_one_hour_cap() {
     assert_eq!(backoff_delay(50), chrono::Duration::seconds(3600));
 }
 
-// ---------------------------------------------------------------------------
-// DAR §13 publish-event capture (issue #318: per-transition emission
+// Publish-event capture (per-transition emission
 // tests). Serial discipline: tracing callsite interest is cached
 // process-wide; the subscriber is installed for the current thread
 // only, and the #[tokio::test] runtime drives the future on it.
-// ---------------------------------------------------------------------------
 
 #[tokio::test]
 #[serial_test::serial]
@@ -853,9 +849,7 @@ async fn publish_failed_retryable_emits_on_github_failure() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Update banner wiring (issue #393) — finalize passes the generation
-// ---------------------------------------------------------------------------
+// Update banner wiring — finalize passes the generation
 
 fn posted_comment_body(gh: &MockGitHub) -> String {
     let posts: Vec<_> = gh
@@ -915,11 +909,9 @@ async fn generation_one_finalize_publishes_without_banner() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// New-comment publication mode wiring (issue #394) — the finalizer reads
+// New-comment publication mode wiring — the finalizer reads
 // `publication_mode` from `cfg.auto_review()` and the publish branch +
 // banner suppression follow
-// ---------------------------------------------------------------------------
 
 /// Clone `cfg` with `auto_review.publication_mode = NewComment`.
 fn new_comment_cfg(mut cfg: Config) -> Config {
@@ -1000,7 +992,7 @@ async fn stale_generation_suppression_holds_in_new_comment_mode() {
     let cfg = new_comment_cfg(cfg);
     // Current state generation 2; the completing run finished under
     // generation 1 — same fixture as the update-mode suppression test,
-    // but the cfg declares new_comment mode. The §9.4 guard returns
+    // but the cfg declares new_comment mode. The guard returns
     // before any HTTP call regardless of mode.
     let (store, _dir) = seeded_store("fin-nc-stale", 2, PublicationState::Pending);
 

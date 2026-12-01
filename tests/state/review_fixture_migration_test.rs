@@ -1,15 +1,15 @@
-//! Release-N fixture migration/load tests (issue #327, DAR §4.4, §15).
+//! v1.0.0 fixture migration/load tests.
 //!
 //! The committed fixtures under `tests/fixtures/state/` are FROZEN
 //! compatibility artefacts: `pre-n/` is a REAL v7-era store (generated
 //! by the pre-Auto-Review binary at `a89c5f2`, see its ORIGIN.md) and
-//! `n-era/` is the current release-N shape (see its ORIGIN.md).
+//! `n-era/` is the current v1.0.0 shape (see its ORIGIN.md).
 //!
-//! This binary pins the release-N gate criteria: every fixture exists,
+//! This binary pins the v1.0.0 gate criteria: every fixture exists,
 //! is structurally valid at its committed envelope version, and
 //! loads/migrates cleanly under CURRENT code on both backends (JSON +
-//! SQLite). The N+1-binary upgrade and reconciliation tests are #331's
-//! — out of scope here (DAR §15 acceptance split).
+//! SQLite). The v2.0.0-binary upgrade and reconciliation tests are
+//! — out of scope here (acceptance split).
 //!
 //! Fixtures are embedded at compile time (`include_bytes!` /
 //! `include_str!`) and staged into a temp dir before loading, so the
@@ -78,7 +78,7 @@ const PRE_N_DB: &[u8] = include_bytes!("../fixtures/state/pre-n/state.db");
 const PRE_N_JSON: &str = include_str!("../fixtures/state/pre-n/state.json");
 const PRE_N_ORIGIN: &str = include_str!("../fixtures/state/pre-n/ORIGIN.md");
 
-/// AC1 (issue #327): the frozen pre-N SQLite fixture runs the full
+/// AC1: the frozen pre-2.0.0 SQLite fixture runs the full
 /// v7 → v8 → v9 migration chain through the real `open()`, the
 /// review-era tables materialise, and the issue data survives.
 #[test]
@@ -152,11 +152,11 @@ fn pre_n_migration_chain_covers_v7_to_current() {
     );
 }
 
-/// AC1 (issue #327) + N+1 reconcile (issue #331, DAR §4.4): the
-/// frozen pre-N JSON fixture is a v1 envelope that current code
+/// AC1 + v2.0.0 reconcile: the
+/// frozen pre-2.0.0 JSON fixture is a v1 envelope that current code
 /// accept-and-upgrades to the current version. The `parse_queue_state`
 /// seam is pure (no file write); the real store-open path now PERSISTS
-/// when the N+1 reconcile pass terminates a live investigation row —
+/// when the v2.0.0 reconcile pass terminates a live investigation row —
 /// that rewrite is the reconcile's durable archive, not a silent
 /// upgrade.
 #[test]
@@ -181,7 +181,7 @@ fn pre_n_json_loads_and_upgrades_v1_to_current() {
     assert_eq!(snap.entries.len(), parsed.entries.len());
     drop(store);
 
-    // N+1 reconcile is a persisting open for this fixture: the live
+    // V2.0.0 reconcile is a persisting open for this fixture: the live
     // investigation row (`owner/r#23`) is terminated to `skipped` and
     // archived, so the file is rewritten at the current envelope
     // version. Nothing is silently dropped — the code row survives.
@@ -201,7 +201,7 @@ fn pre_n_json_loads_and_upgrades_v1_to_current() {
     );
 }
 
-/// Provenance guard (plan §7): ORIGIN.md must pin the pre-N commit so
+/// Provenance guard (plan): ORIGIN.md must pin the pre-2.0.0 commit so
 /// the fixture's real-binary lineage cannot be silently lost.
 #[test]
 fn pre_n_fixture_origin_documented() {
@@ -215,9 +215,7 @@ fn pre_n_fixture_origin_documented() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// N-era fixtures (current release-N shape)
-// ---------------------------------------------------------------------------
+// v1.0.0-era fixtures (current v1.0.0 shape)
 
 const N_ERA_DB: &[u8] = include_bytes!("../fixtures/state/n-era/state.db");
 const N_ERA_JSON: &str = include_str!("../fixtures/state/n-era/state.json");
@@ -225,10 +223,10 @@ const N_ERA_REVIEW_QUEUE: &str = include_str!("../fixtures/state/n-era/review_qu
 const N_ERA_REVIEW_STATE: &str = include_str!("../fixtures/state/n-era/review_state.json");
 const N_ERA_REVIEW_HISTORY: &str = include_str!("../fixtures/state/n-era/review_history.json");
 
-/// AC2 (issue #327): the N-era SQLite fixture is already at the
+/// AC2: the v1.0.0-era SQLite fixture is already at the
 /// current schema version, carries the review tables with real review
 /// data, and opens cleanly (no migration) — the compatibility artefact
-/// #331's reconciliation tests consume.
+/// Reconciliation tests consume.
 #[test]
 fn n_era_sqlite_loads_cleanly_at_current_version() {
     let dir = temp_dir("n-era-sqlite");
@@ -258,7 +256,7 @@ fn n_era_sqlite_loads_cleanly_at_current_version() {
         "n-era fixture must carry exactly one review queue entry"
     );
 
-    // The committed db itself has ≥1 review_state row (the #331
+    // The committed db itself has ≥1 review_state row (the
     // reconciliation input).
     let conn = Connection::open(&db_path).expect("reopen n-era db");
     for review_table in [
@@ -281,7 +279,7 @@ fn n_era_sqlite_loads_cleanly_at_current_version() {
     );
 }
 
-/// AC2 (issue #327): the N-era JSON artefacts — the v2 issue envelope
+/// AC2: the v1.0.0-era JSON artefacts — the v2 issue envelope
 /// and the three v1 review sidecars — parse at their current envelope
 /// versions under current code.
 #[test]
@@ -328,7 +326,7 @@ fn n_era_json_and_sidecars_load_cleanly() {
     assert_eq!(history.rows.len(), 1);
 }
 
-/// The N-era ReviewResult blob carried in history embeds the daemon's
+/// The v1.0.0-era ReviewResult blob carried in history embeds the daemon's
 /// accepted `REVIEW_SCHEMA_VERSION` — the version the worker harness
 /// injects (criterion 3's counterpart contract).
 #[test]
@@ -348,7 +346,7 @@ fn n_era_history_blob_carries_current_result_schema_version() {
     assert_eq!(blob["review"]["verdict"], "pass");
 }
 
-/// Provenance guard: the N-era ORIGIN.md must document the generation
+/// Provenance guard: the v1.0.0-era ORIGIN.md must document the generation
 /// method and the D3 era-based naming decision (n-era, not v8/v9).
 #[test]
 fn n_era_fixture_origin_documented() {
@@ -363,9 +361,9 @@ fn n_era_fixture_origin_documented() {
     );
 }
 
-/// AC3/AC4 bridge (issue #327): the review queue key shape and the
-/// parse seam stay coherent across both committed eras — the pre-N
-/// issue entries and the N-era review entries parse through their
+/// AC3/AC4 bridge: the review queue key shape and the
+/// parse seam stay coherent across both committed eras — the pre-2.0.0
+/// issue entries and the v1.0.0-era review entries parse through their
 /// respective seams without version ambiguity.
 #[test]
 fn fixture_parse_seams_are_version_explicit() {
@@ -373,7 +371,7 @@ fn fixture_parse_seams_are_version_explicit() {
     let pre_n = parse_queue_state(PRE_N_JSON).expect("pre-N parse");
     assert_eq!(pre_n.version, QUEUE_FILE_VERSION);
 
-    // N-era review queue: parse reports the current review envelope.
+    // v1.0.0-era review queue: parse reports the current review envelope.
     let queue = parse_review_queue_state(N_ERA_REVIEW_QUEUE).expect("n-era queue parse");
     assert_eq!(queue.version, REVIEW_QUEUE_FILE_VERSION);
     assert_eq!(queue.entries.len(), 1);

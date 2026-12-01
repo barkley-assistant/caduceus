@@ -58,15 +58,15 @@ use crate::infra::error::{store_version_guidance, CaduceusError, CaduceusResult}
 /// change — the daemon refuses any NEWER value. Tested by
 /// [`tests/state/queue_model_test.rs`].
 ///
-/// ## v2 (#295, the review-era activation)
+/// ## v2 (the review-era activation)
 ///
 /// The envelope bump landed atomically with the review-era stores
-/// (`crate::state::review`): a pre-#295 binary
+/// (`crate::state::review`): an earlier binary
 /// (`QUEUE_FILE_VERSION = 1`) hard-fails on a v2 `state.json` with
 /// `StoreVersionUnsupported` (guidance NEWER), which is the
 /// atomic-rejection property. The issue-queue entry shape is
-/// unchanged by #295 — review data lives in sibling files — so
-/// post-#295 binaries accept v1 files via an in-place
+/// unchanged by — review data lives in sibling files — so
+/// post- binaries accept v1 files via an in-place
 /// accept-and-upgrade in [`parse_queue_state`] (read as v2; the
 /// envelope is rewritten to v2 on the next mutation).
 pub const QUEUE_FILE_VERSION: u32 = 2;
@@ -104,7 +104,7 @@ pub enum Phase {
     /// Conflicting remote markers or ambiguous side effects
     /// during reconciliation. The operator must inspect and
     /// manually resolve before the entry can be re-queued.
-    /// (FINAL-001 contract).
+    /// (contract).
     NeedsAttention,
 }
 
@@ -137,7 +137,7 @@ pub enum TicketType {
 }
 
 /// Finalization stage. Persisted atomically after every idempotent side
-/// effect (see the FINAL-001 contract in `src/state/checkpoints.rs`).
+/// effect (see the contract in `src/state/checkpoints.rs`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[serde(deny_unknown_fields)]
@@ -387,7 +387,7 @@ pub struct ClaimFileBody {
 /// Version handling: a NEWER envelope (`version >
 /// [`QUEUE_FILE_VERSION`]) is a hard
 /// [`CaduceusError::StoreVersionUnsupported`] with upgrade guidance.
-/// A v1 envelope (pre-#295) is accepted in place — the issue-entry
+/// A v1 envelope (earlier) is accepted in place — the issue-entry
 /// shape is identical, so the document is upgraded to v2 by the
 /// parse itself; the file on disk is NOT rewritten by the parse
 /// (parse is pure) and the next mutating operation persists it at
@@ -409,7 +409,7 @@ pub fn parse_queue_state(text: &str) -> CaduceusResult<QueueState> {
         });
     }
     if state.version < QUEUE_FILE_VERSION {
-        // In-place accept-and-upgrade: v1 (the pre-#295 envelope) is
+        // In-place accept-and-upgrade: v1 (the earlier envelope) is
         // semantically identical to v2 — the issue-queue entry shape
         // is unchanged and review data lives in sibling files. The
         // strict serde parse above already rejected any unknown
@@ -490,8 +490,7 @@ pub struct StateStore {
 mod identity;
 pub(crate) use identity::process_start_identity;
 
-/// Legacy Investigation parse-compat surface + removal checklist
-/// (issue #331, DAR §12).
+/// Legacy Investigation parse-compat surface + removal checklist.
 pub mod legacy_investigation;
 
 pub mod claim;

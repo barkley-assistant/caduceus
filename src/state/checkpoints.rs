@@ -1,5 +1,5 @@
 //! Durable finalization checkpoints — the crash-safe record of
-//! every FINAL-001 stage transition.
+//! every stage transition.
 //!
 //! Each checkpoint is written *after* its corresponding external
 //! effect (commit, push, PR creation, comment, close) succeeds.
@@ -9,7 +9,7 @@
 //! The backing table is the `checkpoints` table in the SQLite
 //! state store (schema in [`crate::state::store`]).
 //!
-//! ## Contract (FINAL-001)
+//! ## Contract
 //!
 //! The finalization sequence is:
 //!
@@ -29,15 +29,15 @@
 //! `InvestigationCommented`) carry no `remote_marker` — the
 //! GitHub comment idempotency check uses the `run_id`-bearing
 //! `<!-- automation-investigation:... -->` marker on the comment
-//! itself instead. (In N+1 these stages are retained only for
-//! parse compat with surviving N-era checkpoints; see the removal
+//! itself instead. (In v2.0.0 these stages are retained only for
+//! parse compat with surviving v1.0.0-era checkpoints; see the removal
 //! checklist in `src/state/queue/legacy_investigation.rs`.)
 //!
 //! For code tickets the queue's durable `FinalizationCheckpoint`
 //! (not just the SQLite row) is persisted at every pre-PR stage —
 //! `ResultValidated`, `Committed`, `Pushed` — as well as at
 //! `PrCreated`, so a crash after a commit or push resumes at the
-//! recorded stage instead of re-dispatching the worker (issue #119).
+//! recorded stage instead of re-dispatching the worker.
 //! Ordering is always SQLite `checkpoint(...)` first, then the queue
 //! save, so the queue field never advertises a stage whose SQLite row
 //! is missing.
@@ -61,7 +61,7 @@ pub struct CheckpointRow {
     /// RFC-3339 timestamp of when the checkpoint was created.
     pub created_at: String,
     /// Durable operation ID derived from the run and stage
-    /// (FINAL-001). Persisted together with the checkpoint,
+    ///. Persisted together with the checkpoint,
     /// which is written *after* the external effect succeeds.
     /// NULL for pre-migration checkpoints.
     pub operation_id: Option<String>,
@@ -90,7 +90,7 @@ impl CheckpointRow {
 /// It must be `None` or a valid JSON string.
 ///
 /// `operation_id` is the durable operation ID derived from the
-/// run and stage (FINAL-001). Persisted together with the
+/// run and stage. Persisted together with the
 /// checkpoint, which is written *after* the external effect
 /// succeeds.
 ///

@@ -39,7 +39,7 @@ pub struct RepositoryInfo {
 ///   slug.
 ///
 /// SSH host aliases (e.g. `git@github.com-attacker:...`) are
-/// explicitly rejected in v0.1 because their destination cannot
+/// explicitly rejected because their destination cannot
 /// be authenticated from the remote string alone.
 pub async fn find_main_clone(
     cfg: &Config,
@@ -282,7 +282,7 @@ pub fn validate_origin_host(remote_url: &str, api_base: &str) -> CaduceusResult<
 /// Map the daemon's `api_base` to the git host its remotes must
 /// target: the single api-to-git host rule, shared by
 /// [`validate_origin_host`] and [`git_https_remote`] so the two
-/// cannot drift (issue #312, D7).
+/// cannot drift.
 ///
 /// Public (`api.github.com` / `github.com`, the canonical default
 /// `https://api.github.com` URL) maps to `github.com`; enterprise
@@ -298,7 +298,7 @@ pub fn api_git_host(api_base: &str) -> CaduceusResult<String> {
 }
 
 /// Derive the https git remote URL for *owner/repo* from the
-/// daemon's `api_base` (issue #312, D7). Public
+/// daemon's `api_base`. Public
 /// (`api.github.com` / `github.com`) remotes target
 /// `https://github.com/{owner}/{repo}.git`; enterprise remotes
 /// target the api_base host verbatim. Auth rides the
@@ -327,7 +327,7 @@ fn origin_host(remote_url: &str) -> CaduceusResult<String> {
                 Some((_, host)) => host,
                 None => before_colon,
             };
-            // Reject SSH aliases outright (v0.1 cannot verify
+            // Reject SSH aliases outright (cannot verify
             // their destination from the remote string).
             if host.contains('-') && !host.ends_with("github.com") {
                 return Err(CaduceusError::Worktree {

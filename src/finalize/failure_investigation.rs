@@ -5,8 +5,8 @@ use crate::worker::WorkerResult;
 
 // Failure finalization
 //
-// (The investigation findings path was removed in release N+1,
-// issue #331. The module name is kept: failure analysis is a
+// (The investigation findings path was removed in v2.0.0,
+//. The module name is kept: failure analysis is a
 // different, still-active feature.)
 
 /// Marker prefix for the *failure* comment. The marker
@@ -73,7 +73,7 @@ pub async fn post_failure_comment(
     // cached body (byte-identical to the 200 that stored the ETag),
     // and GitHub mints a fresh ETag on any state change, so a 304
     // proves the cached body is current. Parse it like a 200 instead
-    // of failing the stage (issue #396, mirroring the #385 fix in
+    // of failing the stage (mirroring the fix in
     // src/github/merge_detect.rs).
     if !matches!(resp.status, 200 | 304) {
         return Err(CaduceusError::GitHubApi {

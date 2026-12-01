@@ -1,6 +1,6 @@
-//! Matrix for `auto_review.publication_mode` (issue #394):
+//! Matrix for `auto_review.publication_mode`:
 //! absent => `update` (zero behavior change); both values accepted;
-//! unknown value => hard error naming the field (the #380 lesson).
+//! unknown value => hard error naming the field (the lesson).
 
 use caduceus::config::{Config, PublicationMode};
 use caduceus::infra::error::CaduceusError;

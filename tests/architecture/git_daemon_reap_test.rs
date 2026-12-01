@@ -1,5 +1,4 @@
-//! Regression tests for the `GitDaemon` fixture's stale-daemon reaper
-//! (issue #383).
+//! Regression tests for the `GitDaemon` fixture's stale-daemon reaper.
 //!
 //! A hard parent death — SIGKILL, `panic=abort`, or a crash — skips
 //! every destructor, so a `git daemon` spawned by the fixture is

@@ -1,4 +1,4 @@
-//! `caduceus run` initialises file logging (issue #386).
+//! `caduceus run` initialises file logging.
 //!
 //! Regression: the CLI `run` handler — the entry path the cron pulse
 //! wrapper, bare `caduceus`, and explicit `caduceus run` all take —

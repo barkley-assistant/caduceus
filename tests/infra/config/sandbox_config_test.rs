@@ -395,7 +395,7 @@ fn pids_below_floor_rejected() {
 
 /// `tmpfs_mb: 0` is rejected: `--tmpfs /tmp:size=0m` lets the engine
 /// apply its DEFAULT size (Docker: effectively unbounded), which
-/// would silently weaken the bounded-tmpfs baseline (issue #245).
+/// would silently weaken the bounded-tmpfs baseline.
 #[test]
 fn tmpfs_mb_below_floor_rejected() {
     let err = load(&with_sandbox(&format!(
@@ -409,7 +409,7 @@ fn tmpfs_mb_below_floor_rejected() {
     );
 }
 
-/// `shm_mb: 0` is rejected for the same reason (issue #245).
+/// `shm_mb: 0` is rejected for the same reason.
 #[test]
 fn shm_mb_below_floor_rejected() {
     let err = load(&with_sandbox(&format!(
@@ -424,7 +424,7 @@ fn shm_mb_below_floor_rejected() {
 }
 
 /// `reserved_host_disk_mb: 0` parses and DISABLES the disk-pressure
-/// watchdog (no sampling, no enforcement) — issue #245.
+/// watchdog (no sampling, no enforcement) —.
 #[test]
 fn reserved_host_disk_mb_zero_parses_watchdog_disabled() {
     let cfg = load(&with_sandbox(&format!(

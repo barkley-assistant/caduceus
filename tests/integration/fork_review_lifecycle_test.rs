@@ -1,4 +1,4 @@
-//! End-to-end fork review lifecycle (issue #337, Phase 2, Task 7).
+//! End-to-end fork review lifecycle (, Task 7).
 //!
 //! Exercises the FULL fork path in the REAL pipeline: discovery
 //! classifies the fork PR as `AdmitFork` (policy allow-list), the
@@ -18,7 +18,7 @@
 //! The full `tick()` entry point cannot be used here: its
 //! `resolve_remote` is hardwired to `git_https_remote(api_base)` which
 //! derives `https://{host}/{owner}/{repo}.git` URLs that cannot reach
-//! the local test remotes. Like the #322 lifecycle tests, this test
+//! the local test remotes. Like the lifecycle tests, this test
 //! drives the production seams (`poll_review_step_for_tests` +
 //! `run_review_claim_for_tests` + `poll_publication_step_for_tests`)
 //! with the resolvers injected — the quarantine resolver seam is
@@ -99,8 +99,8 @@ async fn fork_review_lifecycle_end_to_end() {
     h.mount_comment_create(201, STICKY_COMMENT_ID).await;
     h.mount_comment_get(STICKY_COMMENT_ID).await;
 
-    // Phase 1 — discovery classifies the fork PR as AdmitFork (the
-    // policy allow-list replaces the Phase-1 gate skip) and admits it
+    // Discovery classifies the fork PR as AdmitFork (the
+    // policy allow-list replaces the gate skip) and admits it
     // through the quarantine path.
     let stats = h.drive_discovery_fork().await;
     assert_eq!(stats.discovered, 1, "fork PR discovered");
@@ -130,7 +130,7 @@ async fn fork_review_lifecycle_end_to_end() {
         "quarantine provenance marker written"
     );
 
-    // Phase 2 — claim + real worker run → PASS → terminal Done: the
+    // Claim + real worker run → PASS → terminal Done: the
     // guard tears down BOTH the review worktree and the quarantine.
     // The tracing subscriber is installed around the run so the
     // canonical `fork_quarantine_removed` teardown event is captured.

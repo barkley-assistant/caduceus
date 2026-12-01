@@ -95,7 +95,7 @@ fn prune_removes_meta_corrupt_archive() {
 
     // The meta quarantine writer (src/state/meta.rs:759) produces
     // `state_meta.json.corrupt-<ts>`; the old prefix list never
-    // matched it (issue #402).
+    // matched it.
     let old = d.join("state_meta.json.corrupt-1000000");
     fs::write(&old, b"old").unwrap();
     let old_time = filetime::FileTime::from_system_time(
@@ -302,7 +302,7 @@ fn run_sweep_zero_window_still_spares_fresh_files() {
     // prune EVERYTHING older than the call instant — only the
     // 1-hour freshness floor stands between a just-written
     // heartbeat and deletion. This test fails if the guard is
-    // removed (mirrors the #177 bug class the issue calls out).
+    // removed (mirrors the bug class the issue calls out).
     let heartbeat = runs.join("guard-run.heartbeat");
     fs::write(&heartbeat, b"{\"version\":2}").unwrap();
     let old_log = runs.join("guard-run.log");

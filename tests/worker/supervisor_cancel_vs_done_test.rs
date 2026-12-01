@@ -1,5 +1,4 @@
-//! Regression test for the supervisor cancel/DONE race (#130, part of
-//! #94).
+//! Regression test for the supervisor cancel/DONE race (part of).
 //!
 //! The daemon-side protocol loop used a `biased` `tokio::select!` with a
 //! cancel arm and a done-frame arm. After the supervisor child exited,

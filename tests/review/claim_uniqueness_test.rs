@@ -1,5 +1,4 @@
-//! AC1 — claim uniqueness under concurrent admission (issue #314, DAR
-//! §14, §15).
+//! AC1 — claim uniqueness under concurrent admission.
 //!
 //! N workers racing `acquire_next_review` for the same `ReviewTarget`
 //! produce exactly one claim; losers return `None` and leave no partial
@@ -7,11 +6,11 @@
 //! the OS-level uniqueness) plus one exclusive transaction
 //! (`src/state/review/state.rs::acquire_next_review`).
 //!
-//! DAR §14's "reviews and fixes share the pool without starvation" is
+//!  "reviews and fixes share the pool without starvation" is
 //! NOT asserted here: the admission seam (`max_reviews_per_tick` +
 //! `pool.admit`) is only reachable through the full tick (step 6.5a),
-//! not through an in-process unit seam. Per the #314 plan (Task 1.1
-//! note), that coexistence is exercised by the end-to-end test (#322),
+//! not through an in-process unit seam. Per the plan (Task 1.1
+//! note), that coexistence is exercised by the end-to-end test,
 //! not this binary. What IS proven here is the store-level claim
 //! uniqueness the AC names.
 
@@ -134,7 +133,7 @@ async fn loser_requeues_cleanly_no_partial_claim_file() {
 
 #[tokio::test]
 async fn many_targets_processed_within_parallelism_budget() {
-    // DAR §14: the admission budget bounds per-tick claims but never
+    // The admission budget bounds per-tick claims but never
     // starves distinct targets. Seed K targets; each is claimable
     // exactly once by `acquire_next_review`.
     let dir = tempdir("claim-many");

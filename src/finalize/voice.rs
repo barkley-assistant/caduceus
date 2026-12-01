@@ -30,7 +30,7 @@ pub enum ReconcileResult {
 /// Generate a deterministic operation ID for a given run
 /// and stage. The ID is `sha256(run_id + ":" + stage)` and
 /// is used as the durable operation ID stamped before every
-/// external effect (FINAL-001 contract).
+/// external effect (contract).
 ///
 /// The hash is deterministic: the same inputs always produce
 /// the same output, so recovery can reconstruct the expected

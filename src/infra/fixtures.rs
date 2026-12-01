@@ -13,7 +13,7 @@
 //! `pub` field on `crate::infra::config::Config` and every env var listed here
 //! is emitted (or denied) by `crate::worker::sanitized_env`.
 //!
-//! **Edit discipline.** These fixtures are part of the v0.1 normative
+//! **Edit discipline.** These fixtures are part of the early-release normative
 //! contract. Changing them requires updating the cross-document test in
 //! `tests/architecture/docs_contract_test.rs` *and* the related public
 //! documentation, and verifying the Python bridge test suite
@@ -56,7 +56,7 @@ pub const CANONICAL_CONFIG_KEYS: &[&str] = &[
 ];
 
 /// Canonical worker environment variable names exported by the daemon.
-/// This is the full **union** across both target paths (DAR §6.1):
+/// This is the full **union** across both target paths:
 /// the 10 historical issue-path names plus `CADUCEUS_WORK_TARGET` and
 /// the four `CADUCEUS_PR_*` names. Each name is mirrored in the Python
 /// bridge's `REQUIRED_ENV_VARS` tuple (set equality,
@@ -84,7 +84,7 @@ pub const CANONICAL_WORKER_ENV_VARS: &[&str] = &[
 ];
 
 /// Exact `CADUCEUS_*` set emitted for an **issue-target** run — the
-/// byte-for-byte v0.1 contract (no `CADUCEUS_WORK_TARGET`, no
+/// byte-for-byte early-release contract (no `CADUCEUS_WORK_TARGET`, no
 /// `CADUCEUS_PR_*`). `sanitized_env`'s issue arm and the OCI issue
 /// arm both emit exactly this set.
 pub const CANONICAL_WORKER_ENV_VARS_ISSUE_PATH: &[&str] = &[
@@ -100,7 +100,7 @@ pub const CANONICAL_WORKER_ENV_VARS_ISSUE_PATH: &[&str] = &[
     "CADUCEUS_RESULT_PATH",
 ];
 
-/// Exact `CADUCEUS_*` set emitted for a **PR-target** run (DAR §6.1):
+/// Exact `CADUCEUS_*` set emitted for a **PR-target** run:
 /// the `pr` mode marker plus the four `CADUCEUS_PR_*` values and the
 /// shared run/context/worktree/result vars. No `CADUCEUS_ISSUE_*`, no
 /// `CADUCEUS_ISSUE_ID` (an OCI-only issue-path compat var), no

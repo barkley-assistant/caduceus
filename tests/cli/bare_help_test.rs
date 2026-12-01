@@ -1,4 +1,4 @@
-//! Bare `caduceus` prints help and touches no daemon state (issue #415).
+//! Bare `caduceus` prints help and touches no daemon state.
 //!
 //! Regression: a no-argument invocation used to be rewritten to
 //! `caduceus run` and execute a full tick. It must now print the clap
@@ -213,7 +213,7 @@ fn explicit_run_still_takes_tick_path() {
 
 #[test]
 fn setup_help_disambiguates_hermes_wrapper() {
-    // Issue #417: `caduceus setup` (config generator) and
+    // `caduceus setup` (config generator) and
     // `hermes caduceus setup` (build + bridge seeding) share a word.
     // The binary's long help names the wrapper command; the
     // subcommand list keeps the one-line `about`.

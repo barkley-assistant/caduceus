@@ -22,7 +22,7 @@ FAKE_HARNESS_PATH = REPO_ROOT / "tests" / "fixtures" / "bridge_harness.py"
 
 # All required CADUCEUS_* environment values — the union across both
 # target paths. Mirrors ``plugin_assets.worker_bridge.REQUIRED_ENV_VARS``
-# (DAR §6.1). A single run never carries every name: the issue path
+#. A single run never carries every name: the issue path
 # omits the ``CADUCEUS_PR_*`` set and the PR path omits ``CADUCEUS_ISSUE_*``.
 REQUIRED_ENV_KEYS = (
     "CADUCEUS_ISSUE_NUMBER",
@@ -794,7 +794,7 @@ def _new_contract_env(worktree: Path, hermes_home: Path) -> dict:
 
 
 def _pr_review_env(worktree: Path, hermes_home: Path) -> dict:
-    """A complete PR-mode env (DAR §6.1) with a real prompt file.
+    """A complete PR-mode env with a real prompt file.
 
     Issue-path variables (``CADUCEUS_ISSUE_*``, ``CADUCEUS_BRANCH_NAME``)
     are deliberately absent — the PR mode must not require them.
@@ -1064,7 +1064,7 @@ class TestNewContract:
         assert result["status"] == "success"
         assert result["pull_request_title"] == "feat(plugin): synthesized title"
         # `investigation` is no longer written by the bridge (removed
-        # in N+1, issue #331); the daemon's serde default keeps old
+        # in v2.0.0); the daemon's serde default keeps old
         # files parsing.
         assert "investigation" not in result
 
@@ -1249,9 +1249,7 @@ class TestResultPathResolution:
         assert "falling back" in err
 
 
-# ---------------------------------------------------------------------------
-# 10. PR review mode (DAR §6.1/§6.2) — target-neutral bridge behaviour
-# ---------------------------------------------------------------------------
+# 10. PR review mode — target-neutral bridge behaviour
 
 
 class TestPrMode:

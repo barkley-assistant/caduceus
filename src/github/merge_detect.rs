@@ -34,8 +34,8 @@ pub async fn poll_pr_merge_status(
     let resp = match client.get(&path, "application/vnd.github+json").await {
         Ok(resp) => resp,
         // The transport surfaces a 404 as a typed error, not an
-        // `Ok` response: map it to the gone-state B input (DAR
-        // §9.3 — PR deleted; quiet skip, never recreate).
+        // `Ok` response: map it to the gone-state B input (
+        // — PR deleted; quiet skip, never recreate).
         Err(CaduceusError::GitHubApi { status: 404, .. }) => return Ok(MergeStatus::NotFound),
         Err(err) => return Err(err),
     };
@@ -45,7 +45,7 @@ pub async fn poll_pr_merge_status(
     // cached body (byte-identical to the 200 that stored the ETag),
     // and GitHub mints a fresh ETag on any state change, so a 304
     // proves the cached body is current. Parse it like a 200 instead
-    // of failing the poll (issue #385: the finalizer treated this as
+    // of failing the poll (the finalizer treated this as
     // a publish failure and the sticky comment never posted).
     if !matches!(resp.status, 200 | 304) {
         return Err(CaduceusError::GitHubApi {

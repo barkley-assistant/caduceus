@@ -1,4 +1,4 @@
-//! `src/daemon/display.rs` — the shared display policy (issue #413).
+//! `src/daemon/display.rs` — the shared display policy.
 //!
 //! Hermetic: no pseudo-terminal. The TTY-true half of the gate is pinned
 //! through [`style_from`] (the pure gate `detect_style` delegates to) and

@@ -1,4 +1,4 @@
-//! Review worker prompt contract tests (issue #303, DAR §7, §7.1).
+//! Review worker prompt contract tests.
 //!
 //! Section ordering, schema-version rendering, budgets/truncation
 //! determinism, the oversized-skip decision, and structural escaping.
@@ -394,9 +394,7 @@ fn oversized_skip_event_emits_structured_payload() {
     assert!(body.contains("\"budget\":1048576"), "{body}");
 }
 
-// ---------------------------------------------------------------------------
-// Trusted-first integrity under adversarial content (D9)
-// ---------------------------------------------------------------------------
+// Trusted-first integrity under adversarial content
 
 #[test]
 fn adversarial_instructions_cannot_rewrite_trusted_policy() {

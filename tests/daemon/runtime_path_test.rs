@@ -19,7 +19,7 @@
 //!   review artifact at `handoffs/2.4-human-review.md` names commit
 //!   f31ebb0fe2b31aa6a12a1d0a3cabc1fcfb0a3e0d and approves all 6 ACs.
 //!   This task creates no additional review gate.
-//! - **2.8-AC-04** — Run positive and negative production-surface
+//! - — Run positive and negative production-surface
 //!   scanner tests with a zero-allowlist default.
 
 use std::collections::BTreeSet;
@@ -30,9 +30,9 @@ use caduceus::fixtures::{CANONICAL_WORKER_ENV_VARS, CANONICAL_WORKER_ENV_VARS_IS
 
 //
 // The bridge's REQUIRED_ENV_VARS tuple must exactly match the
-// Python source and compares the two sets. Post-#346 the bridge
+// Python source and compares the two sets. Later the bridge
 // REQUIRED_ENV_VARS is the full union across both target paths
-// (DAR §6.1), while a single daemon run emits the per-path subset;
+// while a single daemon run emits the per-path subset;
 // the issue-path fixture pins the exact 10-name emission set.
 
 #[test]
@@ -76,7 +76,7 @@ fn bridge_required_env_matches_daemon_contract() {
         .collect();
 
     // The bridge REQUIRED_ENV_VARS is the canonical union across both
-    // target paths (DAR §6.1) — every name the daemon may emit.
+    // target paths — every name the daemon may emit.
     let canonical_set: BTreeSet<String> = CANONICAL_WORKER_ENV_VARS
         .iter()
         .map(|s| (*s).to_string())

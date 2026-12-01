@@ -1,4 +1,4 @@
-//! Regression tests for issue #118 — the per-claim tick must
+//! Regression tests for — the per-claim tick must
 //! trust a parseable `worker-result.json` over the bridge's
 //! non-zero exit code.
 //!
@@ -139,7 +139,7 @@ fn write_config(
 }
 
 /// Build a `Queued` code-ticket entry, optionally with a pre-existing
-/// `FinalizationCheckpoint` (the issue #118 observed end-state).
+/// `FinalizationCheckpoint` (the observed end-state).
 fn build_entry(finalization: Option<FinalizationCheckpoint>) -> QueueEntry {
     QueueEntry {
         key: IssueKey {
@@ -461,9 +461,9 @@ async fn loop02_exit1_with_existing_checkpoint_stays_terminal_no_redispatch() {
         "loop02 tick1: exit 0 expected; got {code}\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}"
     );
 
-    // The durable PrCreated checkpoint with PR #117 must short-circuit
+    // The durable PrCreated checkpoint with must short-circuit
     // to AwaitingReview WITHOUT dispatching the worker or opening a
-    // new PR. This is the core issue #118 recovery guarantee.
+    // new PR. This is the core recovery guarantee.
     let pr_posts_after_tick1 = count_pr_posts(&h);
     assert_eq!(
         pr_posts_after_tick1, pr_posts_before,
@@ -602,19 +602,17 @@ async fn loop03_exit1_no_result_routes_through_retry_budget() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// LOOP-04: the issue #86 reproduction completes in < 30s.
+// LOOP-04: the reproduction completes in < 30s.
 // (Covered by the timed assertion inside loop02; this test exists
 // as the explicit, named acceptance check so a future refactor
 // can't quietly drop the budget guarantee.)
-// ---------------------------------------------------------------------------
 
 #[tokio::test]
 async fn loop04_issue86_reproduction_completes_under_30s() {
     let worker_dir = TempDir::with_prefix("caduceus-loop04-worker-").expect("worker dir");
     let worker = write_worker_exit1_with_success(worker_dir.path());
     let h = harness("loop04", &worker, 3).await;
-    // Seed the exact observed end-state from issue #118: Queued
+    // Seed the exact observed end-state from: Queued
     // entry with a pr_created finalization checkpoint and a nulled
     // last_run_id.
     seed_state(
@@ -622,7 +620,7 @@ async fn loop04_issue86_reproduction_completes_under_30s() {
         build_entry(Some(pr_created_checkpoint(&h.state_dir))),
     );
 
-    // The <30s budget (issue #118 LOOP-04) covers the tick latency —
+    // The <30s budget (LOOP-04) covers the tick latency —
     // the reconciliation path that runs once the harness is set up.
     // Harness construction (git-daemon spawn, clone, wiremock) is
     // excluded; the meaningful budget is the per-claim tick itself.
@@ -649,13 +647,11 @@ async fn loop04_issue86_reproduction_completes_under_30s() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// LOOP-05 (issue #118): `caduceus status --json` against the state
+// LOOP-05: `caduceus status --json` against the state
 // produced by a real LOOP-01 run (worker exits 1 after writing a
 // success result) must show `phase: awaiting_review`, NOT `phase:
 // queued` with `last_error: "worker exited N..."`. This runs the
 // actual daemon, then invokes the CLI status surface.
-// ---------------------------------------------------------------------------
 
 #[tokio::test]
 async fn loop05_status_json_after_exit1_success_shows_awaiting_review() {

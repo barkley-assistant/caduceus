@@ -1,4 +1,4 @@
-//! Review worktree mode (issue #299).
+//! Review worktree mode.
 //!
 //! Acceptance coverage:
 //! - AC1 — exact-SHA checkout (HEAD == head_sha, detached).
@@ -353,7 +353,7 @@ async fn review_worktree_base_moved_diff_uses_persisted_merge_base() {
     let live_mb = git_out(&mirror.path, &["merge-base", &b, &a_prime]);
     assert_eq!(live_mb, a);
 
-    // The three-dot diff (DAR §2.2): git diff <merge_base> <head>.
+    // The three-dot diff: git diff <merge_base> <head>.
     // MUST list B's file; must NOT list A''s base-side file.
     let diff = git_out(
         &wt.path,

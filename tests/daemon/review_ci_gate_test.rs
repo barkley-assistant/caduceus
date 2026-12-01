@@ -1,4 +1,4 @@
-//! Auto Review CI gate at discovery (issue #435).
+//! Auto Review CI gate at discovery.
 //!
 //! Existing discovery tests keep `require_ci_pass: false`. These
 //! cases opt in and mount combined-status + check-runs responses.

@@ -1,4 +1,4 @@
-//! Fork-quarantine orphan sweep tests (issue #337, Phase 2, Task 4).
+//! Fork-quarantine orphan sweep tests (, Task 4).
 //!
 //! Proves the crash-recovery backstop: a per-PR quarantine clone
 //! whose review queue key is no longer in any queued or in-progress

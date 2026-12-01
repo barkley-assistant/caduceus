@@ -1,14 +1,14 @@
-//! In-tick Auto Review PR discovery + admission (issue #312, D3).
+//! In-tick Auto Review PR discovery + admission (D3).
 //!
 //! Step 5.5 of the tick pipeline (between issue polling and the
-//! queue drain, DAR SS5): for each watched repo, list pull
+//! queue drain): for each watched repo, list pull
 //! requests (`state=all`, client-side filtering per D4), classify
-//! every row through the pure eligibility predicate (D5), and
+//! every row through the pure eligibility predicate, and
 //! admit genuinely new head revisions into the review queue.
 //!
-//! Isolation tiers (D9):
+//! Isolation tiers:
 //! - per-ROW: malformed / ineligible / git errors (incl.
-//!   `HeadShaUnavailable`, D8) log + count + continue;
+//!   `HeadShaUnavailable`) log + count + continue;
 //! - per-REPO: list errors (500s, JSON parse) log + count
 //!   `failed_repos` + continue to the next repo - the issue
 //!   loop's break shape (tick/mod.rs) is NOT inherited (AC2);
@@ -17,14 +17,14 @@
 //!   the tick's `last_error` - the tick NEVER returns early from
 //!   the PR step (AC3).
 //!
-//! Admission (D11): lazy mirror bootstrap per repo (D7), SHA-
-//! anchored fetch of head + base SHA (`fetch_sha`, #297),
+//! Admission: lazy mirror bootstrap per repo, SHA-
+//! anchored fetch of head + base SHA (`fetch_sha`),
 //! merge-base computed through the mirror and persisted on
-//! `ReviewTarget` (DAR SS2.1-2.2), then the atomic
-//! `ReviewStore::enqueue_review` (generation + queue write, #295).
+//! `ReviewTarget`, then the atomic
+//! `ReviewStore::enqueue_review` (generation + queue write).
 //! Nothing changed = no mirror work at all (AC7). The per-tick
 //! admission budget `max_reviews_per_tick` bounds admissions
-//! tick-wide and is checked BEFORE any git work (D10, AC6).
+//! tick-wide and is checked BEFORE any git work (AC6).
 //!
 //! Discovery NEVER touches the queue/state files directly and
 //! never fetches diffs or context (rate-limit discipline, D4).
@@ -48,37 +48,35 @@ use crate::worktree::git_runner::GitRunner;
 
 /// Resolver seam that maps a fork PR's `head.repo.full_name` (e.g.
 /// `forkuser/r`) to the fork's git clone URL for the quarantine
-/// fetch (issue #337 Phase 2). The tick wires the GitHub REST
+/// fetch. The tick wires the GitHub REST
 /// `repos/{owner}/{repo}` lookup; tests wire local fixtures.
 pub type ForkRemoteResolver = dyn Fn(&RepositoryId, &str) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'static>>
     + Send
     + Sync;
 
-// ---------------------------------------------------------------------------
-// Event constants + emission shape (DAR SS13, D2; fork-gate pattern)
-// ---------------------------------------------------------------------------
+// Event constants + emission shape (D2; fork-gate pattern)
 
-/// DAR SS13 discovery event: a PR row passed eligibility (may be
+/// Discovery event: a PR row passed eligibility (may be
 /// admitted this tick, budget permitting).
 pub const DISCOVERED_EVENT: &str = "review_discovered";
-/// DAR SS13 discovery event: `enqueue_review` inserted the target.
+/// Discovery event: `enqueue_review` inserted the target.
 pub const ADMITTED_EVENT: &str = "review_admitted";
-/// DAR SS5.1 skip event: draft PR with `draft_pull_requests: false`.
+/// Skip event: draft PR with `draft_pull_requests: false`.
 pub const SKIPPED_DRAFT_EVENT: &str = "review_skipped_draft";
-/// DAR SS5.1 skip event: the exact head SHA is already active in the
+/// Skip event: the exact head SHA is already active in the
 /// review queue or was already reviewed.
 pub const SKIPPED_ALREADY_COMPLETE_EVENT: &str = "review_skipped_already_complete";
-/// Issue #435 skip event: CI checks for this head SHA are still
+/// Skip event: CI checks for this head SHA are still
 /// pending (or awaiting maintainer approval). Re-evaluated next poll.
 pub const SKIPPED_CI_PENDING_EVENT: &str = "review_skipped_ci_pending";
-/// Issue #435 skip event: CI for this head SHA failed; the SHA is
+/// Skip event: CI for this head SHA failed; the SHA is
 /// recorded durably so later polls take the already-complete path.
 pub const SKIPPED_CI_FAILED_EVENT: &str = "review_skipped_ci_failed";
-/// DAR SS5.1 poll event: the PR's head moved relative to a SHA the
+/// Poll event: the PR's head moved relative to a SHA the
 /// daemon held (active entry or `last_reviewed_head_sha`).
 pub const STALE_SHA_EVENT: &str = "review_stale_sha_observed";
 
-/// Emit `review_discovered` (D5 step: a row passed eligibility).
+/// Emit `review_discovered` (a row passed eligibility).
 fn emit_discovered(repo: &str, pr: u64, head_sha: &str) {
     info!(
         target: "caduceus",
@@ -90,7 +88,7 @@ fn emit_discovered(repo: &str, pr: u64, head_sha: &str) {
     );
 }
 
-/// Emit `review_admitted` (D2: DAR SS13 assigns this event to
+/// Emit `review_admitted` (D2: assigns this event to
 /// discovery; fired only when `enqueue_review` returned `Inserted`).
 fn emit_admitted(repo: &str, pr: u64, head_sha: &str) {
     info!(
@@ -103,7 +101,7 @@ fn emit_admitted(repo: &str, pr: u64, head_sha: &str) {
     );
 }
 
-/// Emit `review_skipped_draft` (DAR SS5.1).
+/// Emit `review_skipped_draft`.
 fn emit_skipped_draft(repo: &str, pr: u64, head_sha: &str) {
     info!(
         target: "caduceus",
@@ -115,7 +113,7 @@ fn emit_skipped_draft(repo: &str, pr: u64, head_sha: &str) {
     );
 }
 
-/// Emit `review_skipped_already_complete` (DAR SS5.1: dedup skip).
+/// Emit `review_skipped_already_complete` (dedup skip).
 fn emit_skipped_already_complete(repo: &str, pr: u64, head_sha: &str) {
     info!(
         target: "caduceus",
@@ -127,7 +125,7 @@ fn emit_skipped_already_complete(repo: &str, pr: u64, head_sha: &str) {
     );
 }
 
-/// Emit `review_skipped_ci_pending` (issue #435).
+/// Emit `review_skipped_ci_pending`.
 fn emit_skipped_ci_pending(repo: &str, pr: u64, head_sha: &str) {
     info!(
         target: "caduceus",
@@ -139,7 +137,7 @@ fn emit_skipped_ci_pending(repo: &str, pr: u64, head_sha: &str) {
     );
 }
 
-/// Emit `review_skipped_ci_failed` (issue #435).
+/// Emit `review_skipped_ci_failed`.
 fn emit_skipped_ci_failed(repo: &str, pr: u64, head_sha: &str) {
     info!(
         target: "caduceus",
@@ -151,7 +149,7 @@ fn emit_skipped_ci_failed(repo: &str, pr: u64, head_sha: &str) {
     );
 }
 
-/// Emit `review_stale_sha_observed` (D6: the held SHA moved).
+/// Emit `review_stale_sha_observed` (the held SHA moved).
 fn emit_stale_sha(repo: &str, pr: u64, previous_sha: &str, observed_sha: &str) {
     info!(
         target: "caduceus",
@@ -164,11 +162,9 @@ fn emit_stale_sha(repo: &str, pr: u64, previous_sha: &str, observed_sha: &str) {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Core types (plan SS4.3 contract)
-// ---------------------------------------------------------------------------
+// Core types (contract)
 
-/// What discovery holds for one `(repo, pr)` (D6): the head SHAs of
+/// What discovery holds for one `(repo, pr)`: the head SHAs of
 /// ACTIVE queue entries, the completed-review pointer, and (when the
 /// CI gate is on) SHAs already rejected for red CI.
 ///
@@ -180,39 +176,39 @@ pub struct HeldShas {
     pub active: Vec<String>,
     /// `ReviewState.last_reviewed_head_sha` of the completed review.
     pub last_reviewed: Option<String>,
-    /// Head SHAs recorded in `review_ci_rejections` (issue #435).
+    /// Head SHAs recorded in `review_ci_rejections`.
     /// Empty when `require_ci_pass` is false.
     pub ci_rejected: Vec<String>,
 }
 
-/// One row's verdict (D5). `Ineligible` and `Malformed` carry NO
+/// One row's verdict. `Ineligible` and `Malformed` carry NO
 /// event; `SkipDraft` / `SkipFork` / `SkipAlreadyComplete` carry
-/// their SS13 events at the emit site.
+/// their events at the emit site.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RowAction {
-    /// Admit (subject to the tick-wide budget, D10).
+    /// Admit (subject to the tick-wide budget).
     Admit,
     /// Draft + `draft_pull_requests: false` -> `review_skipped_draft`.
     SkipDraft,
     /// Fork gate failed -> existing `emit_fork_gate_skip`.
     SkipFork { head_repo: Option<String> },
     /// Fork gate failed BUT `fork_policy` allows the fork -> admit
-    /// through the quarantine fetch path (#337, Phase 2).
+    /// through the quarantine fetch path.
     AdmitFork { head_repo: String },
     /// Dedup hit -> `review_skipped_already_complete`.
     SkipAlreadyComplete,
-    /// Closed / merged - never admitted, NO event (DAR SS5.1).
+    /// Closed / merged - never admitted, NO event.
     Ineligible,
-    /// Unreadable wire row - log-only, NO event (DAR SS13 defines no
+    /// Unreadable wire row - log-only, NO event (defines no
     /// malformed-row event; mirrors `IssuePollDiagnostic::Malformed`).
     Malformed { reason: String },
 }
 
-/// One row's decision (D5 + D6).
+/// One row's decision.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RowDecision {
     pub action: RowAction,
-    /// `(previous_sha, observed_sha)` when the PR's held SHA moved (D6).
+    /// `(previous_sha, observed_sha)` when the PR's held SHA moved.
     pub stale: Option<(String, String)>,
     /// Observed head SHA when readable.
     pub head_sha: String,
@@ -220,7 +216,7 @@ pub struct RowDecision {
     pub base_ref: String,
 }
 
-/// Tick-wide discovery counters (plan SS4.3; log at step end).
+/// Tick-wide discovery counters (log at step end).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ReviewDiscoveryStats {
     pub repos_polled: u32,
@@ -241,23 +237,21 @@ pub struct ReviewDiscoveryStats {
     pub budget_exhausted: bool,
 }
 
-// ---------------------------------------------------------------------------
-// Pure eligibility classifier (Task 4, D5 - no I/O, no logging, never
+// Pure eligibility classifier (Task 4, - no I/O, no logging, never
 // panics on any wire shape; mirrors classify_fork's contract)
-// ---------------------------------------------------------------------------
 
-/// Classify one `/pulls` row through the D5 eligibility order:
+/// Classify one `/pulls` row through the eligibility order:
 /// malformed -> closed/merged -> draft -> fork -> dedup ->
 /// stale-observe -> admit. Pure: no I/O, no logging, never panics.
 ///
 /// Public via [`classify_discovery_row_for_tests`] (the integration
-/// seam, D12); production callers use this directly.
+/// seam); production callers use this directly.
 pub(crate) fn classify_discovery_row(
     row: &crate::github::pr::PullRequestDetail,
     ar: &AutoReviewConfig,
     held: &HeldShas,
 ) -> RowDecision {
-    // 2. Malformed rows (D5 step 2): missing identity or SHA context.
+    // 2. Malformed rows (step 2): missing identity or SHA context.
     let Some(_) = row.number else {
         return malformed("missing number");
     };
@@ -280,7 +274,7 @@ pub(crate) fn classify_discovery_row(
         return malformed("empty SHA");
     }
 
-    // 3. Closed / merged rows are never admitted - NO event (DAR SS5.1).
+    // 3. Closed / merged rows are never admitted - NO event.
     if row.state.as_deref() != Some("open") || row.merged == Some(true) {
         return RowDecision {
             action: RowAction::Ineligible,
@@ -291,7 +285,7 @@ pub(crate) fn classify_discovery_row(
         };
     }
 
-    // 4. Draft gate (DAR SS5.1): `review_skipped_draft` unless the
+    // 4. Draft gate: `review_skipped_draft` unless the
     //    operator opted in.
     if row.draft && !ar.draft_pull_requests {
         return RowDecision {
@@ -303,10 +297,10 @@ pub(crate) fn classify_discovery_row(
         };
     }
 
-    // 5. Fork gate (Phase-1 contract, #316): every non-SameRepo
-    //    verdict skips with the existing SS13 event; `head.repo: null`
-    //    (deleted head branch) lands here as `HeadRepoMissing`. Phase 2
-    //    (#337): when the gate DENIES but the BASE (watched) repo is
+    // 5. Fork gate (default contract): every non-SameRepo
+    //    verdict skips with the existing event; `head.repo: null`
+    //    (deleted head branch) lands here as `HeadRepoMissing`. When
+    //    the gate DENIES but the BASE (watched) repo is
     //    in `fork_policy.allow_fork_prs`, the row admits through the
     //    quarantine path instead (`RowAction::AdmitFork`). The
     //    allow-list names WATCHED BASE repo slugs — the fork's head
@@ -350,7 +344,7 @@ pub(crate) fn classify_discovery_row(
 
     // 6. Dedup: the exact `(repo, pr, head_sha)` is already active in
     //    the queue, already reviewed, or durably CI-rejected ->
-    //    `review_skipped_already_complete` (DAR SS4.3 pointer +
+    //    `review_skipped_already_complete` (pointer +
     //    active-only dedup; history is never consulted). CI-rejected
     //    SHAs take this path so a later poll makes no CI API call.
     let already_held = held.active.iter().any(|sha| sha == head_sha)
@@ -366,7 +360,7 @@ pub(crate) fn classify_discovery_row(
         };
     }
 
-    // 7. Stale observation (D6): ANY other held SHA differs from the
+    // 7. Stale observation: ANY other held SHA differs from the
     //    observed head -> emit once at the emit site and CONTINUE -
     //    the observed head is itself genuinely new and admits now.
     let stale = held
@@ -377,7 +371,7 @@ pub(crate) fn classify_discovery_row(
         .filter(|previous| previous != head_sha)
         .map(|previous| (previous, head_sha.to_string()));
 
-    // 8. Admit (budget permitting at the caller, D10).
+    // 8. Admit (budget permitting at the caller).
     RowDecision {
         action: RowAction::Admit,
         stale,
@@ -399,15 +393,13 @@ fn malformed(reason: &str) -> RowDecision {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Admission (Task 5, D11)
-// ---------------------------------------------------------------------------
+// Admission (Task 5)
 
 /// Prepare a full [`ReviewTarget`] for one PR revision: SHA-anchored
 /// fetch of head + base into the mirror, then merge-base computation
-/// (DAR §2.1). Git errors propagate as per-target (caller logs +
+///. Git errors propagate as per-target (caller logs +
 /// continues). Shared by auto-discovery (`admit_target`) and the
-/// trusted-comment re-review listener (#335, DAR §17) so the mirror
+/// trusted-comment re-review listener so the mirror
 /// fetch + merge-base logic cannot diverge between the two paths.
 #[allow(clippy::too_many_arguments)] // fixed 7-arg preparation contract
 pub(crate) async fn prepare_review_target(
@@ -419,14 +411,14 @@ pub(crate) async fn prepare_review_target(
     base_sha: &str,
     base_ref: &str,
 ) -> CaduceusResult<ReviewTarget> {
-    // 2. SHA-anchored head fetch (D8: unavailable -> skip, no event;
-    //    #339 owns the skip routing).
+    // 2. SHA-anchored head fetch (unavailable -> skip, no event;
+    //     The skip routing).
     mirror.fetch_sha(runner, head_sha).await?;
     // 3. Base fetch - both objects are then guaranteed present
-    //    locally (D11: do NOT rely on the base-branch fetch having
+    //    locally (do NOT rely on the base-branch fetch having
     //    landed the wire's base.sha).
     mirror.fetch_sha(runner, base_sha).await?;
-    // 4. Merge base (DAR §2.1). Unrelated histories fail as
+    // 4. Merge base. Unrelated histories fail as
     //    `CaduceusError::Git` -> per-target log-and-skip (caller).
     let merge_base = mirror.merge_base(runner, base_sha, head_sha).await?;
     // 5. Build the full ReviewTarget (merge_base populated; validation
@@ -441,12 +433,12 @@ pub(crate) async fn prepare_review_target(
     })
 }
 
-/// One admission: prepare the target, enqueue atomically (D11). Git
+/// One admission: prepare the target, enqueue atomically. Git
 /// errors are per-target (caller logs + continues); store-write
-/// errors propagate as step-level (D9). Returns `Ok(true)` when the
+/// errors propagate as step-level. Returns `Ok(true)` when the
 /// target was inserted, `Ok(false)` when a concurrent admission
-/// already held it or the SHAs were unavailable (D8).
-#[allow(clippy::too_many_arguments)] // plan D11 surface: fixed 8-arg admission contract
+/// already held it or the SHAs were unavailable.
+#[allow(clippy::too_many_arguments)] // fixed 8-arg admission contract
 pub(crate) async fn admit_target(
     runner: &GitRunner,
     mirror: &BareMirror,
@@ -467,20 +459,20 @@ pub(crate) async fn admit_target(
         base_ref,
     )
     .await?;
-    // 6. Atomic generation + queue write (#295).
+    // 6. Atomic generation + queue write.
     match review_store.enqueue_review(&target)? {
         ReviewEnqueueOutcome::Inserted => Ok(true),
         ReviewEnqueueOutcome::AlreadyPresent => Ok(false),
     }
 }
 
-/// One quarantine-path admission for an ALLOWED fork PR (#337,
-/// Phase 2). Analogue of [`admit_target`] with the fork fetch story
+/// One quarantine-path admission for an ALLOWED fork PR.
+/// Analogue of [`admit_target`] with the fork fetch story
 /// swapped in: the base objects come from `git clone --bare
 /// --no-tags <base_url>` (the TRUSTED origin), the fork head SHA is
 /// fetched SHA-anchored from the fork URL into the quarantine clone,
 /// and the merge base is computed INSIDE the quarantine — the
-/// production mirror is never consulted for fork runs (§11.2). The
+/// production mirror is never consulted for fork runs. The
 /// enqueued `ReviewTarget` is the same shape, so downstream
 /// review-worktree creation reuses the existing code with the
 /// quarantine clone as its `BareMirror`.
@@ -488,7 +480,7 @@ pub(crate) async fn admit_target(
 /// Cleanup: on ANY failure here (fetch, merge-base, enqueue), the
 /// quarantine clone is removed immediately — no attacker-triggerable
 /// accumulation. The per-tick orphan sweep is the crash backstop.
-#[allow(clippy::too_many_arguments)] // fixed fork admission contract (#337 §3.2)
+#[allow(clippy::too_many_arguments)] // fixed fork admission contract
 pub(crate) async fn admit_fork_target(
     runner: &GitRunner,
     review_store: &ReviewStore,
@@ -553,15 +545,13 @@ pub(crate) async fn admit_fork_target(
     }
 }
 
-// ---------------------------------------------------------------------------
-// The discovery loop (Task 6, D5/D9/D10/D11/D12)
-// ---------------------------------------------------------------------------
+// The discovery loop (Task 6)
 
 /// Step 5.5 of the tick: per-repo PR discovery + admission.
 ///
 /// Returns `Err` ONLY for step-level failures (rate limit while
 /// listing; review-store write errors). Everything per-repo /
-/// per-row is logged + counted (D9).
+/// per-row is logged + counted.
 pub(crate) async fn poll_review_step(
     repos: &[String],
     client: &Client,
@@ -573,7 +563,7 @@ pub(crate) async fn poll_review_step(
 ) -> CaduceusResult<ReviewDiscoveryStats> {
     let ar = match cfg.auto_review() {
         Some(ar) => ar,
-        // Whole step gated on `auto_review.enabled` (D5 step 1).
+        // Whole step gated on `auto_review.enabled` (step 1).
         None => return Ok(ReviewDiscoveryStats::default()),
     };
     if !ar.enabled {
@@ -582,7 +572,7 @@ pub(crate) async fn poll_review_step(
 
     let budget = cfg.max_reviews_per_tick;
     let mut stats = ReviewDiscoveryStats::default();
-    // Held SHAs read once per repo via one snapshot (D11/D9: a read
+    // Held SHAs read once per repo via one snapshot (a read
     // path over the store, no direct file access).
     let mut mirrors: std::collections::BTreeMap<String, BareMirror> =
         std::collections::BTreeMap::new();
@@ -603,9 +593,9 @@ pub(crate) async fn poll_review_step(
 
         let pulls = match list_pull_requests(client, owner, name).await {
             Ok(pulls) => pulls,
-            // Per-REPO tier (D9): list errors log + count + continue.
+            // Per-REPO tier: list errors log + count + continue.
             // A global rate limit is a step-level condition - later
-            // repos would fail identically, so surface it (D9).
+            // repos would fail identically, so surface it.
             Err(err @ CaduceusError::RateLimited { .. }) => return Err(err),
             Err(err) => {
                 warn!(
@@ -622,7 +612,7 @@ pub(crate) async fn poll_review_step(
 
         for row in &pulls {
             // Budget check BEFORE any per-row work so an exhausted
-            // budget does no git work (D10). Deferred candidates are
+            // budget does no git work. Deferred candidates are
             // re-discovered next tick - no `review_discovered` event
             // for them.
             if budget != 0 && stats.admitted >= budget {
@@ -637,14 +627,14 @@ pub(crate) async fn poll_review_step(
 
             // Held SHAs for this (repo, pr): active queue entries +
             // the completed-review pointer + (when gated) CI
-            // rejections (D6 / #435). Read per row through the
+            // rejections. Read per row through the
             // store's public read API.
             let held = read_held_shas(review_store, owner, name, pr_number, ar.require_ci_pass)?;
 
             let decision = classify_discovery_row(row, ar, &held);
 
             // Emit the stale observation BEFORE the action event so
-            // the log reads chronologically (D6).
+            // the log reads chronologically.
             if let Some((previous, observed)) = &decision.stale {
                 emit_stale_sha(repo, pr_number, previous, observed);
                 stats.stale_observed += 1;
@@ -652,7 +642,7 @@ pub(crate) async fn poll_review_step(
 
             match decision.action {
                 RowAction::Admit => {
-                    // CI gate (#435): before any git work and before
+                    // CI gate: before any git work and before
                     // `review_discovered`. Pending / failure do not
                     // consume the admission budget and must not look
                     // like a discovery (mirrors draft/fork skips).
@@ -676,7 +666,7 @@ pub(crate) async fn poll_review_step(
                     emit_discovered(repo, pr_number, &decision.head_sha);
                     stats.discovered += 1;
 
-                    // Lazy mirror bootstrap (D7): only when this repo
+                    // Lazy mirror bootstrap: only when this repo
                     // has at least one candidate that passed
                     // eligibility + budget (AC7).
                     let mirror = match mirrors.get(repo) {
@@ -745,7 +735,7 @@ pub(crate) async fn poll_review_step(
                         }
                         Ok(false) => {
                             // A concurrent admission won the race or
-                            // the SHAs were unavailable (D8). Debug
+                            // the SHAs were unavailable. Debug
                             // log, no event.
                             info!(
                                 target: "caduceus",
@@ -755,10 +745,10 @@ pub(crate) async fn poll_review_step(
                             );
                         }
                         Err(err) => {
-                            // D9 per-row isolation: git errors from the
+                            // per-row isolation: git errors from the
                             // admission itself (mirror fetch, merge
-                            // base - including `HeadShaUnavailable`,
-                            // D8) log + count + continue. Only
+                            // base - including `HeadShaUnavailable`)
+                            // log + count + continue. Only
                             // store/state write errors (from
                             // `enqueue_review`) and cancellation
                             // propagate as step-level so the call
@@ -787,7 +777,7 @@ pub(crate) async fn poll_review_step(
                                     stats.failed_admissions += 1;
                                 }
                                 // Store/state write errors and
-                                // cancellation are step-level (D9).
+                                // cancellation are step-level.
                                 other => return Err(other),
                             }
                         }
@@ -806,7 +796,7 @@ pub(crate) async fn poll_review_step(
                     stats.skipped_fork += 1;
                 }
                 RowAction::AdmitFork { head_repo } => {
-                    // CI gate (#435): before any quarantine clone and
+                    // CI gate: before any quarantine clone and
                     // before `review_discovered`.
                     match apply_ci_gate(
                         client,
@@ -940,10 +930,10 @@ pub(crate) async fn poll_review_step(
     Ok(stats)
 }
 
-/// Read the held SHAs for one `(repo, pr)` (D6): active queue
+/// Read the held SHAs for one `(repo, pr)`: active queue
 /// entries' head SHAs + `ReviewState.last_reviewed_head_sha` +
 /// (when `require_ci_pass`) CI-rejected SHAs. Store-read errors
-/// propagate as step-level (D9).
+/// propagate as step-level.
 fn read_held_shas(
     review_store: &ReviewStore,
     owner: &str,
@@ -988,7 +978,7 @@ enum CiGateOutcome {
     Skipped,
 }
 
-/// Run the CI gate for one eligible head (issue #435). Shared by
+/// Run the CI gate for one eligible head. Shared by
 /// `Admit` and `AdmitFork` so the two arms cannot drift. Returns
 /// `Err` only for step-level failures (rate limit, 401/403).
 #[allow(clippy::too_many_arguments)]
@@ -1049,7 +1039,7 @@ async fn apply_ci_gate(
     }
 }
 
-/// Public test seam (plan SS4.3, D12): mirrors
+/// Public test seam: mirrors
 /// `poll_awaiting_review_entries_for_tests`. Same body as
 /// `poll_review_step`.
 pub async fn poll_review_step_for_tests(
@@ -1073,7 +1063,7 @@ pub async fn poll_review_step_for_tests(
     .await
 }
 
-/// Public test seam (D12): the pure eligibility classifier. Same body
+/// Public test seam: the pure eligibility classifier. Same body
 /// as `classify_discovery_row`.
 pub fn classify_discovery_row_for_tests(
     row: &crate::github::pr::PullRequestDetail,
@@ -1083,50 +1073,50 @@ pub fn classify_discovery_row_for_tests(
     classify_discovery_row(row, ar, held)
 }
 
-/// Public test seam (D12): the structured `review_discovered`
+/// Public test seam: the structured `review_discovered`
 /// emitter, for event-capture tests.
 pub fn emit_discovered_for_tests(repo: &str, pr: u64, head_sha: &str) {
     emit_discovered(repo, pr, head_sha)
 }
 
-/// Public test seam (D12): the structured `review_admitted` emitter,
+/// Public test seam: the structured `review_admitted` emitter,
 /// for event-capture tests.
 pub fn emit_admitted_for_tests(repo: &str, pr: u64, head_sha: &str) {
     emit_admitted(repo, pr, head_sha)
 }
 
-/// Public test seam (D12): the structured `review_skipped_draft`
+/// Public test seam: the structured `review_skipped_draft`
 /// emitter, for event-capture tests.
 pub fn emit_skipped_draft_for_tests(repo: &str, pr: u64, head_sha: &str) {
     emit_skipped_draft(repo, pr, head_sha)
 }
 
-/// Public test seam (D12): the structured
+/// Public test seam: the structured
 /// `review_skipped_already_complete` emitter, for event-capture
 /// tests.
 pub fn emit_skipped_already_complete_for_tests(repo: &str, pr: u64, head_sha: &str) {
     emit_skipped_already_complete(repo, pr, head_sha)
 }
 
-/// Public test seam (D12): the structured `review_skipped_ci_pending`
+/// Public test seam: the structured `review_skipped_ci_pending`
 /// emitter, for event-capture tests.
 pub fn emit_skipped_ci_pending_for_tests(repo: &str, pr: u64, head_sha: &str) {
     emit_skipped_ci_pending(repo, pr, head_sha)
 }
 
-/// Public test seam (D12): the structured `review_skipped_ci_failed`
+/// Public test seam: the structured `review_skipped_ci_failed`
 /// emitter, for event-capture tests.
 pub fn emit_skipped_ci_failed_for_tests(repo: &str, pr: u64, head_sha: &str) {
     emit_skipped_ci_failed(repo, pr, head_sha)
 }
 
-/// Public test seam (D12): the structured `review_stale_sha_observed`
+/// Public test seam: the structured `review_stale_sha_observed`
 /// emitter, for event-capture tests.
 pub fn emit_stale_sha_for_tests(repo: &str, pr: u64, previous_sha: &str, observed_sha: &str) {
     emit_stale_sha(repo, pr, previous_sha, observed_sha)
 }
 
-/// Public test seam (D12): one admission (fetch head SHA, fetch base
+/// Public test seam: one admission (fetch head SHA, fetch base
 /// SHA, merge base, atomic enqueue). Same body as `admit_target`.
 #[allow(clippy::too_many_arguments)]
 pub async fn admit_target_for_tests(

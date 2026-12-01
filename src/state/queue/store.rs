@@ -23,11 +23,11 @@ use crate::runtime::audit::{
     INVESTIGATION_ADMISSION_REJECTED_EVENT,
 };
 
-/// Reconcile reason recorded on every row the N+1 startup pass
-/// terminates (DAR §4.4). The literal cites the issue so operators
+/// Reconcile reason recorded on every row the v2.0.0 startup pass
+/// terminates. The literal cites the issue so operators
 /// grepping logs land on the removal rationale.
-const RECONCILE_TERMINATION_REASON: &str = "investigation removed in N+1 (#331); terminated \
-                                            by the startup reconcile pass (DAR §4.4) — no \
+const RECONCILE_TERMINATION_REASON: &str = "investigation removed in v2.0.0 (#331); terminated \
+                                            by the startup reconcile pass — no \
                                             work was executed";
 
 thread_local! {
@@ -67,7 +67,7 @@ impl StateStore {
         // Force a load+validate at open so a corrupt file is
         // reported immediately rather than on the first mutation.
         store.load_validated()?;
-        // DAR §4.4 startup reconcile pass (issue #331): terminate any
+        // Startup reconcile pass: terminate any
         // non-terminal Investigation row on EVERY store open,
         // independent of the migration chain. A failed reconcile must
         // fail the open — never silently skip termination.
@@ -96,7 +96,7 @@ impl StateStore {
         // Like the JSON path, force a load so a corrupt/unknown
         // schema is reported at open time.
         let _ = store.load_validated()?;
-        // DAR §4.4 startup reconcile pass (issue #331): same contract
+        // Startup reconcile pass: same contract
         // as the JSON backend — fired on every store open, errors
         // propagate and fail the open.
         store.reconcile_legacy_investigation()?;
@@ -161,10 +161,10 @@ impl StateStore {
         }
     }
 
-    /// DAR §4.4 startup reconcile pass (issue #331, release N+1).
+    /// Startup reconcile pass (v2.0.0).
     /// Fired on EVERY store open from both constructors. Scans the
-    /// queue for non-terminal Investigation rows — pre-N stores
-    /// upgraded in place, or rows admitted during release N — and
+    /// queue for non-terminal Investigation rows — pre-2.0.0 stores
+    /// upgraded in place, or rows admitted during v1.0.0 — and
     /// terminates each one as `Skipped` with a recorded reason: the
     /// work never executed, so `Done` would be dishonest (the
     /// operator-driven [`StateStore::skip`] is the precedent shape).
@@ -172,13 +172,13 @@ impl StateStore {
     /// Inside one `with_exclusive` section: load, mutate every
     /// affected row, persist once, and emit the audit pair per row
     /// AFTER persist succeeds (`investigation_archived` with
-    /// `source=reconcile/startup` honoring the #367 seam contract,
-    /// plus `review_migration_terminated_investigation` — the DAR
-    /// §4.4-mandated operator-visible outcome).
+    /// `source=reconcile/startup` honoring the seam contract,
+    /// plus `review_migration_terminated_investigation` — the
+    /// mandated operator-visible outcome).
     ///
     /// Idempotent by construction: terminated rows are terminal, so a
     /// re-open scans 0 rows. Independent of the migration chain, as
-    /// DAR §4.4 demands.
+    /// Demands.
     pub fn reconcile_legacy_investigation(&self) -> CaduceusResult<usize> {
         let mut terminated = Vec::new();
         self.with_exclusive(|store| {
@@ -203,7 +203,7 @@ impl StateStore {
                 entry.next_attempt_at = None;
                 entry.updated_at = Utc::now();
                 // Mirror `skip()`: unlink the stale claim file so the
-                // reaper does not have to (plan §5 risk checkpoint).
+                // reaper does not have to (plan risk checkpoint).
                 let digest = display_digest(&entry.key.display_key());
                 let claim_path = store.claims_dir.join(format!("{digest}.claim"));
                 if claim_path.is_file() {
@@ -241,11 +241,11 @@ impl StateStore {
     /// `Previewed` — promote it to `Queued`. See
     /// [`EnqueueOutcome`].
     ///
-    /// Investigation admission is REJECTED in N+1 (issue #331):
+    /// Investigation admission is REJECTED in v2.0.0:
     /// the label polling that fed Investigation admissions was
     /// removed, and this store-level guard is the defense in depth —
     /// no store, backend, or code path can admit a new Investigation
-    /// entry. Surviving pre-N / N-era rows still parse and load (see
+    /// entry. Surviving pre-2.0.0 / v1.0.0-era rows still parse and load (see
     /// `reconcile_legacy_investigation`).
     pub fn enqueue(
         &self,
@@ -367,7 +367,7 @@ impl StateStore {
 
     /// Persist a [`FinalizationCheckpoint`] under the matching claim.
     /// The stage field is the durable signal that subsequent ticks
-    /// can resume from; the daemon's invariant #4 says "code commit
+    /// can resume from; the daemon's invariant says "code commit
     /// exists — or before investigation comment — the queue entry
     /// receives a durable FinalizationCheckpoint".
     pub fn save_finalization(

@@ -1,4 +1,4 @@
-//! Append-only review history (issue #295, DAR §4.3): one row per
+//! Append-only review history: one row per
 //! completed run, identity = `review_run_id`; `(repo, pr, head_sha)`
 //! is deliberately NOT unique.
 
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::review::RepositoryId;
 
-/// One completed review run (DAR §4.3). Identity =
+/// One completed review run. Identity =
 /// `review_run_id`, unique per COMPLETED run; `(repo, pr, head_sha)`
 /// is NOT unique — same-SHA re-review appends additional rows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -25,7 +25,7 @@ pub struct ReviewHistoryRow {
     pub completed_at: DateTime<Utc>,
     /// Verbatim serialized `ReviewResult` document
     /// (version-tagged by its own `schema_version`). This is the
-    /// canonical durable result (DAR §4.3); the PR comment is
+    /// canonical durable result; the PR comment is
     /// presentation derived from it, never the reverse. Old versions
     /// are read-only and never back-migrated.
     pub result_json: String,

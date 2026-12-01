@@ -1,5 +1,5 @@
 //! Failure-comment finalization tests (the investigation-comment
-//! half was removed in N+1, issue #331).
+//! half was removed in v2.0.0).
 //!
 //! Tests cover:
 //!

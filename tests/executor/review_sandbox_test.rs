@@ -1,4 +1,4 @@
-//! OCI review sandbox profile tests (issue #303, DAR §6.3-6.4): the
+//! OCI review sandbox profile tests: the
 //! review-worktree host-path admission and the profile façade.
 
 use std::collections::BTreeMap;
@@ -249,20 +249,20 @@ fn review_profile_resolves_with_dar_6_4_posture() {
         &env(),
     )
     .expect("review profile resolves");
-    // DAR §6.4 posture assertions (already structural — documented
+    // Posture assertions (already structural — documented
     // here): .git shadow present + read-only (File kind on review
     // worktrees).
     let shadow = resolved.git_shadow().expect("shadow present");
     assert!(shadow.read_only);
     assert_eq!(shadow.container_path, PathBuf::from("/workspace/.git"));
-    // Workspace RW (structurally cannot be RO, DAR §6.4).
+    // Workspace RW (structurally cannot be RO).
     assert!(!resolved.workspace_mount().read_only);
-    // Result mount is the daemon-owned /output (DAR §6.2).
+    // Result mount is the daemon-owned /output.
     assert_eq!(
         resolved.output_mount().container_path,
         PathBuf::from("/output")
     );
-    // PR env contract carries the /output result path (DAR §6.2).
+    // PR env contract carries the /output result path.
     let result_path = resolved
         .environment()
         .iter()

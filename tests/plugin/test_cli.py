@@ -63,7 +63,7 @@ def test_cli_unknown_subcommand_is_rejected(adapter, fake_ctx: FakePluginContext
 def test_cli_bare_invocation_prints_help_and_exits_zero(
     adapter, fake_ctx: FakePluginContext, capsys: pytest.CaptureFixture
 ) -> None:
-    """Bare ``hermes caduceus`` prints help to stdout and returns 0 (issue #411).
+    """Bare ``hermes caduceus`` prints help to stdout and returns 0.
 
     The parser here is the fixture's (``prog="caduceus"``), so the
     assertion is on the usage-line *shape*, not the exact ``prog``.
@@ -111,7 +111,7 @@ def test_cli_explicit_help_still_works(
 def test_setup_help_disambiguates_binary_setup(
     adapter, fake_ctx: FakePluginContext, monkeypatch, capsys: pytest.CaptureFixture
 ) -> None:
-    """Wrapper ``setup`` names the unrelated binary ``setup`` (issue #417)."""
+    """Wrapper ``setup`` names the unrelated binary ``setup``."""
     # argparse reflows the description into one paragraph wrapped to the
     # terminal width; pin a wide width so the assertions below match the
     # unwrapped text.

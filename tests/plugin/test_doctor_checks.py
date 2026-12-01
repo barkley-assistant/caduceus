@@ -251,9 +251,7 @@ def test_doctor_check_worktree_lock_held_lock(
     assert "held" in finding.detail.lower()
 
 
-# ---------------------------------------------------------------------------
-# _doctor_check_oci_identity (issue #244)
-# ---------------------------------------------------------------------------
+# _doctor_check_oci_identity
 
 
 class _FakeProc:

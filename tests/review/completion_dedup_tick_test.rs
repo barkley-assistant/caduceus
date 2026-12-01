@@ -1,4 +1,4 @@
-//! Real-tick regression: completion-gated discovery dedup (gate #333,
+//! Real-tick regression: completion-gated discovery dedup (gate,
 //! finding 1).
 //!
 //! Drives the REAL `caduceus::tick::tick` loop TWICE (not the manual
@@ -261,7 +261,7 @@ async fn completion_gates_discovery_dedup_in_real_tick() {
         assert_eq!(s.sticky_comment_id, Some(STICKY_COMMENT_ID));
         assert_eq!(s.last_reviewed_head_sha.as_deref(), Some(head_sha.as_str()));
 
-        // The worker was NEVER re-run (DAR §9.1) and the queue was
+        // The worker was NEVER re-run and the queue was
         // never re-admitted (no generation bump).
         assert_eq!(history_len(&h), 1, "no second history row");
         assert_eq!(queue_entry(&h, &head_sha).phase, ReviewPhase::Done);

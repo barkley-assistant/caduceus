@@ -1,7 +1,7 @@
 //! Acceptance checks:
 //!
 //! - **4.1-AC-01** — Persist all seven checkpoints.
-//!   Every FINAL-001 stage is written to the SQLite checkpoint table
+//!   Every stage is written to the SQLite checkpoint table
 //!   before the corresponding external effect.
 //! - **4.1-AC-02** — Commit a checkpoint before its next effect.
 //!   Each checkpoint row has a `created_at` that precedes the next
@@ -29,7 +29,7 @@ fn db_path() -> PathBuf {
 
 // 4.1-AC-01: Persist all seven checkpoints
 
-/// The seven FINAL-001 stages in canonical order.
+/// The seven stages in canonical order.
 const ALL_STAGES: &[FinalizationStage] = &[
     FinalizationStage::ResultValidated,
     FinalizationStage::Committed,

@@ -1,6 +1,6 @@
 //! The sibling review queue: entries keyed by [`ReviewTarget`] with a
 //! lifecycle mirroring the issue queue's, minus the issue-only
-//! variants (issue #295, DAR §4.1).
+//! variants.
 
 use std::collections::BTreeMap;
 
@@ -61,8 +61,7 @@ impl ReviewPhase {
 
 /// One review queue entry, keyed by the canonical
 /// [`crate::state::review::review_queue_key`] of its persisted
-/// [`ReviewTarget`] (which carries the `merge_base` context verbatim,
-/// DAR §2.1).
+/// [`ReviewTarget`] (which carries the `merge_base` context verbatim).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReviewQueueEntry {
@@ -76,8 +75,7 @@ pub struct ReviewQueueEntry {
     pub queued_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     /// Monotonic per-`(repo, pr)` generation, assigned at admission —
-    /// must equal the `ReviewState` row's `review_generation`
-    /// (DAR §9.4).
+    /// must equal the `ReviewState` row's `review_generation`.
     pub review_generation: u64,
     /// Stable source tag for a terminal block (e.g.
     /// `review/mutation_violation`). Set only when the daemon routes a
@@ -85,7 +83,7 @@ pub struct ReviewQueueEntry {
     #[serde(default)]
     pub blocked_source: Option<String>,
     /// Human-readable recovery hint for a terminal block (points at the
-    /// archived review worktree, DAR §8.1).
+    /// archived review worktree).
     #[serde(default)]
     pub blocked_recovery_hint: Option<String>,
 }
@@ -108,15 +106,15 @@ impl ReviewQueueState {
     }
 }
 
-/// Why a review was enqueued. Phase-2 explicit requests bypass the
-/// auto-discovery dedup (DAR §4.3 + §17); auto-discovery never sets
+/// Why a review was enqueued. Explicit requests bypass the
+/// auto-discovery dedup; auto-discovery never sets
 /// `ExplicitUserRequest`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EnqueueReason {
-    /// Auto-discovery admission (DAR §5, #312).
+    /// Auto-discovery admission.
     AutoDiscovery,
-    /// Trusted-comment `/caduceus review` (DAR §17, #335).
+    /// Trusted-comment `/caduceus review`.
     ExplicitUserRequest,
 }
 

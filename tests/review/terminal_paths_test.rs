@@ -1,11 +1,9 @@
-//! AC5 — terminal paths survive restart without retry-budget burn
-//! (issue #314, DAR §8.1, §14, §15).
+//! AC5 — terminal paths survive restart without retry-budget burn.
 //!
 //! The four non-retry end states of the review router
 //! (`src/daemon/tick/per_review.rs::handle_review_infra_or_retry`):
 //!
 //! | Condition | Route | Budget |
-//! |---|---|---|
 //! | Mutation violation (`ReviewSourceMutation`) | `NeedsAttention` (worktree KEPT) | NOT burned |
 //! | Head SHA gone (`HeadShaUnavailable`) | `Skipped` (quiet skip) | NOT burned |
 //! | PR gone (`ReviewGone`) | `Skipped` (quiet skip) | NOT burned |
@@ -235,7 +233,7 @@ async fn oversized_diff_is_skip_no_burn() {
     let (store, claimed) = seed_claimed(&dir);
     let store = Arc::new(store);
 
-    // Mirror run_review_claim step 6: emit the DAR §13 event, then
+    // Mirror run_review_claim step 6: emit the event, then
     // finish_skip directly (no error, no retry path).
     let capture = dir.join("events.log");
     let file = std::fs::OpenOptions::new()

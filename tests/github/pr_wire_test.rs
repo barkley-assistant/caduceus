@@ -1,4 +1,4 @@
-//! PR wire-model and endpoint wrapper tests (issue #301).
+//! PR wire-model and endpoint wrapper tests.
 //!
 //! - L1-L5 list: happy path, `next_page` pagination, page cap,
 //!   rate-limit exhaustion, malformed page.

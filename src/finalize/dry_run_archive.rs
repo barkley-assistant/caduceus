@@ -138,8 +138,8 @@ pub fn dry_run_finalize(
             }
         };
 
-    // 3. Investigation comment. Investigation was removed in N+1
-    //    (issue #331) — always `None` for code tickets. The report
+    // 3. Investigation comment. Investigation was removed in v2.0.0
+    //     — always `None` for code tickets. The report
     //    field is RETAINED for schema stability (see the removal
     //    checklist in `src/state/queue/legacy_investigation.rs`).
     let proposed_investigation_comment = None;

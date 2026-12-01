@@ -602,12 +602,12 @@ impl Client {
     }
 
     /// Refuse to enable auto-merge on a pull request. This is the
-    /// runtime defence for AC-04 ("Never auto-merge"). Every code
+    /// runtime defence for ("Never auto-merge"). Every code
     /// path that would call the GitHub merge API must route through
     /// this method first — it always returns an error.
     ///
     /// The returned error carries the contract message from
-    /// FINAL-001 AC-04 (see `src/state/checkpoints.rs`).
+    /// (see `src/state/checkpoints.rs`).
     pub fn enable_auto_merge(&self) -> CaduceusResult<()> {
         crate::runtime::audit::refuse_auto_merge()
     }

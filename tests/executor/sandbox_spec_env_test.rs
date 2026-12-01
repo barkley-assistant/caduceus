@@ -1,5 +1,5 @@
 //! Resolution-matrix tests for the frozen OCI `pass_env` semantics
-//! (issue #249; spec R1/R3/R4/R7; design D3/D8).
+//! (spec R1/R3/R4/R7; design D3).
 //!
 //! The resolver MUST consult only the injected parent-environment
 //! map: present ⇒ included; absent ⇒ typed error naming the variable

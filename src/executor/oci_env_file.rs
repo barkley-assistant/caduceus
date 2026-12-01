@@ -1,4 +1,4 @@
-//! Daemon-private OCI env-file transport (issue #249; design D5).
+//! Daemon-private OCI env-file transport.
 //!
 //! The assembled OCI worker environment travels as ONE `--env-file`
 //! passed to `create` — never as `-e` argv tokens, so no environment
@@ -119,7 +119,7 @@ impl OciEnvFile {
             if value.contains('\n') || value.contains('\r') {
                 // A newline-bearing value cannot survive the
                 // line-based env-file format: fail closed, naming the
-                // variable — never its value (design D3/D5).
+                // variable — never its value (design D3).
                 return Err(CaduceusError::Config(format!(
                     "environment variable {key} contains a newline and \
                      cannot be transported in the OCI env file"
@@ -173,7 +173,7 @@ impl OciEnvFile {
 
 impl std::fmt::Debug for OciEnvFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // Path only — never contents (spec R6; design D7).
+        // Path only — never contents (spec R6).
         f.debug_struct("OciEnvFile")
             .field("path", &self.path)
             .finish()

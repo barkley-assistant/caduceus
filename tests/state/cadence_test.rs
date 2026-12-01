@@ -181,7 +181,7 @@ fn configured_poll_interval_is_used_when_servers_silent() {
     }
 }
 
-// Issue #384 regression: the cadence window must be anchored to the
+// Regression: the cadence window must be anchored to the
 // last COMPLETED tick. On the old behavior the skip path recorded its
 // own timestamp as last_tick_finished, sliding the window forward with
 // every skip — on a cron period at or below poll_interval_seconds the

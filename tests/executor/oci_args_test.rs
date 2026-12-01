@@ -88,7 +88,7 @@ fn undeclared_mount_rejected() {
     );
 }
 
-// argv_no_secret_value (AC-04) — the secret path may appear as
+// argv_no_secret_value — the secret path may appear as
 // --env-file but the SECRET VALUE must never be in argv.
 
 #[test]
@@ -105,7 +105,7 @@ fn argv_no_secret_value() {
     }
 }
 
-// argv_label_set_stable (AC-05) — daemon_id identical across runs,
+// argv_label_set_stable — daemon_id identical across runs,
 // run_id differs.
 
 #[test]

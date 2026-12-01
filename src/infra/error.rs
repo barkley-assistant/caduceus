@@ -64,12 +64,12 @@ pub enum CaduceusError {
     /// A PR head SHA is unavailable in both the remote and the local
     /// mirror (force-push + GC between discovery and execution). The
     /// review is self-resolving — the successor SHA is admitted by the
-    /// next poll (DAR §8.1). Distinct skip route, not NeedsAttention.
+    /// next poll. Distinct skip route, not NeedsAttention.
     #[error("head SHA unavailable: {sha}")]
     HeadShaUnavailable { sha: String },
 
     /// A PR review target is gone from the remote before execution
-    /// (DAR §8.1 fourth route): the PR fetch 404'd (`pr_not_found`)
+    /// (fourth route): the PR fetch 404'd (`pr_not_found`)
     /// or the PR was closed without merge (`closed_unmerged`) between
     /// admission and claim. Quiet skip route, not NeedsAttention, not
     /// retry — the condition is self-resolving or permanently moot.
@@ -167,17 +167,17 @@ pub enum CaduceusError {
     /// does not know. Distinct from `StoreVersionUnsupported`: this is
     /// a worker-result rejection, not a store-open failure. The
     /// worker-result layer classifies it as an execution failure
-    /// (#305 composes the full validator; DAR §4.3, §8).
+    /// (the full validator;).
     #[error(
         "review result: schema_version {found} is not supported (this daemon accepts {supported})"
     )]
     ReviewSchemaVersion { found: u32, supported: u32 },
 
-    /// A review worker violated the read-only review contract (DAR §6.4,
-    /// §10.1, §10.2): tracked files were modified in the review
+    /// A review worker violated the read-only review contract:
+    /// tracked files were modified in the review
     /// worktree, or a daemon control file (`worker-prompt.md`,
     /// `review-worktree.json`) failed its pre/post integrity check.
-    /// Terminal (DAR §8.1): retry cannot fix a contract violation —
+    /// Terminal: retry cannot fix a contract violation —
     /// the entry routes to NeedsAttention with the archived worktree
     /// path as the recovery hint, and the retry budget is not burned.
     #[error("review mutation violation at {worktree_path}: {detail}")]
@@ -434,7 +434,7 @@ pub enum CaduceusError {
     /// watchdog is breached on the sampled filesystem carrying
     /// `path`: free space fell below the configured
     /// `reserved_host_disk_mb` floor. Constructed only by
-    /// `DiskPressureGuard::try_acquire_oci` (issue #245).
+    /// `DiskPressureGuard::try_acquire_oci`.
     #[error("OCI dispatch refused: host disk pressure on {path} (device {device_id}): {free_bytes} bytes free < {reserved_bytes} bytes reserved")]
     OciDiskPressure {
         path: String,
@@ -458,7 +458,7 @@ pub enum CaduceusError {
 pub type CaduceusResult<T> = Result<T, CaduceusError>;
 
 /// Operator instructions for [`CaduceusError::StoreVersionUnsupported`]
-/// (DAR §4.2). Single source for both backends and both directions so
+///. Single source for both backends and both directions so
 /// the wording cannot drift from the tests that assert on it.
 pub fn store_version_guidance(newer_file: bool) -> String {
     if newer_file {
@@ -871,7 +871,7 @@ pub fn scrub(value: &str) -> String {
     if value.is_empty() {
         return value.to_string();
     }
-    // Env-file path pattern (`caduceus_env_*.env`, issue #249): the
+    // Env-file path pattern (`caduceus_env_*.env`): the
     // daemon-private env file holds the assembled worker environment
     // at rest, so its path is never loggable content — replace the
     // whole token before any other scrubbing.
@@ -910,7 +910,7 @@ pub fn scrub(value: &str) -> String {
 }
 
 /// Replace every `caduceus_env_*.env` path token with `<redacted>`
-/// (issue #249). The env file carries the assembled OCI environment
+///. The env file carries the assembled OCI environment
 /// at rest, so its path must never be mistaken for loggable content;
 /// only the random file name is replaced — the daemon-private run
 /// directory prefix carries no secret. A `caduceus_env_` prefix whose

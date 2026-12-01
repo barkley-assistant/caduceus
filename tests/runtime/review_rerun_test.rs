@@ -1,5 +1,5 @@
 //! Pure matcher + trust-check tests for the trusted-comment re-review
-//! listener (issue #335, DAR §17). No I/O — the async step is tested
+//! listener. No I/O — the async step is tested
 //! separately in `review_rerun_step_test.rs` (Task 4).
 
 use caduceus::daemon::tick::review_rerun::{
@@ -60,7 +60,7 @@ fn matches_on_its_own_line_among_other_text() {
 
 #[test]
 fn does_not_match_substring_in_longer_sentence() {
-    // Regression for the substring-classification bug class (DAR §17
+    // Regression for the substring-classification bug class (
     // decision): the command inside a sentence must NOT match.
     assert!(!comment_matches_rerun_command(
         "please /caduceus review this PR",
@@ -84,7 +84,7 @@ fn does_not_match_empty_or_blank_body() {
 
 #[test]
 fn does_not_match_inside_fenced_code_block() {
-    // Review feedback (#335): an allowlisted author quoting the
+    // Review feedback: an allowlisted author quoting the
     // command in a code sample must not false-trigger. Fences are
     // toggled the way GitHub's renderer toggles them.
     assert!(!comment_matches_rerun_command(
@@ -155,10 +155,8 @@ fn event_names_match_dar_13_catalog() {
     );
 }
 
-// ---------------------------------------------------------------------------
 // Structured emission (serial: `tracing_core` caches callsite interest
-// process-wide — the #167 finding)
-// ---------------------------------------------------------------------------
+// process-wide — the finding)
 
 #[test]
 #[serial_test::serial]

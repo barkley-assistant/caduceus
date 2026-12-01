@@ -1,4 +1,4 @@
-//! Regression tests for the per-tick claim cap (issue #108).
+//! Regression tests for the per-tick claim cap.
 //!
 //! These tests pin the contract that a single tick claims at most
 //! `max_issues_per_tick` queue entries before returning, while `0`
@@ -84,7 +84,7 @@ async fn run_dispatch(
         };
         // Count the claim immediately: circuit-blocked and
         // pool-saturated entries are requeued via `continue 'dispatch`
-        // below, but they still consume quota (issue #108).
+        // below, but they still consume quota.
         processed += 1;
         claimed.fetch_add(1, Ordering::SeqCst);
 
@@ -188,7 +188,7 @@ async fn dispatch_loop_zero_is_unbounded() {
     .await;
 
     // THEN every entry is claimed, spawned, and completed — `0` is
-    // the documented escape hatch that restores the pre-#108
+    // the documented escape hatch that restores the earlier
     // drain-the-queue behavior.
     assert_eq!(counts.claimed, 12, "0 must be unbounded");
     assert_eq!(counts.spawned, 12);

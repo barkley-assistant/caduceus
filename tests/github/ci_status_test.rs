@@ -1,5 +1,5 @@
 //! Pure CI rollup truth table and fetch-layer pagination
-//! (issue #435 / PR #436 review).
+//! (/ review).
 
 use caduceus::config::Config;
 use caduceus::github::{
@@ -210,7 +210,7 @@ fn is_safe_commit_sha_table() {
 async fn total_count_larger_than_latest_array_is_not_retryable() {
     // filter=latest can leave total_count > array length after a
     // re-run; Link termination means a single page with no next is
-    // complete (PR #436 review).
+    // complete (review).
     let server = MockServer::start().await;
     let sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     Mock::given(method("GET"))

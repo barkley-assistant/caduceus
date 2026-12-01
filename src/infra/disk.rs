@@ -1,4 +1,4 @@
-//! Host disk-pressure watchdog (issue #245).
+//! Host disk-pressure watchdog.
 //!
 //! Samples the free space of the DISTINCT filesystems hosting the
 //! daemon's write surfaces (state dir, repo storage / worktrees, and

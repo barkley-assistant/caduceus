@@ -208,7 +208,7 @@ fn queue_state_round_trip_preserves_timestamps_as_rfc3339_utc() {
 
 #[test]
 fn queue_state_rejects_unknown_field() {
-    // A v1 (pre-#295) document must remain strictly validated after
+    // A v1 (earlier) document must remain strictly validated after
     // the in-place envelope upgrade: unknown fields still rejected.
     let bad = r#"{"version":1,"entries":{},"rogue":"leak"}"#;
     let err = parse_queue_state(bad).expect_err("deny_unknown_fields");

@@ -662,7 +662,7 @@ fn read_state_meta(state_dir: &std::path::Path) -> caduceus::meta::StateMeta {
     caduceus::meta::load(state_dir).expect("state meta loads")
 }
 
-// Issue #384, tick-level companion to the gate-level arbiter in
+// Tick-level companion to the gate-level arbiter in
 // cadence_test.rs: a real cadence-skipped tick must keep the
 // last completed tick's window in state_meta.json.
 #[tokio::test]

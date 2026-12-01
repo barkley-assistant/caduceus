@@ -55,7 +55,7 @@ pub async fn find_or_create_pull_request(
     // cached body (byte-identical to the 200 that stored the ETag),
     // and GitHub mints a fresh ETag on any state change, so a 304
     // proves the cached body is current. Parse it like a 200 instead
-    // of failing the stage (issue #396, mirroring the #385 fix in
+    // of failing the stage (mirroring the fix in
     // src/github/merge_detect.rs).
     if !matches!(resp.status, 200 | 304) {
         return Err(CaduceusError::GitHubApi {

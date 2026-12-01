@@ -14,7 +14,7 @@
 //! - [`migrate_to_sqlite`] — `caduceus migrate-state --to-sqlite`.
 //! - [`retention`] — backup, corruption-archive, and finished-run
 //!   artifact pruning, driven by `run_retention_days` on the tick
-//!   cadence (issues #402, #403).
+//!   cadence.
 
 pub mod checkpoints;
 pub mod meta;
@@ -35,7 +35,7 @@ pub use crate::state::queue::{
     ResetOutcome, StateStore, TicketType,
 };
 
-// Explicit re-exports of the review stores' canonical surface (#295).
+// Explicit re-exports of the review stores' canonical surface.
 pub use crate::state::review::{
     parse_review_history, parse_review_queue_state, parse_review_state_map, review_claim_digest,
     review_queue_key, review_state_key, serialize_review_history, serialize_review_queue_state,

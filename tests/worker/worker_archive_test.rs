@@ -130,7 +130,7 @@ fn archive_fails_when_source_missing() {
     );
 }
 
-// Nonzero-exit rejection (AC-04)
+// Nonzero-exit rejection
 
 /// Simulates the tick's exit-check logic: when the supervisor
 /// reports a nonzero exit and the worker was NOT signaled, the

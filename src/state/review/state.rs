@@ -1,8 +1,8 @@
 //! Per-`(repo, pr)` review state store and the [`ReviewStore`]
-//! facade over both backends (issue #295, DAR §4.2): the JSON side is
+//! facade over both backends: the JSON side is
 //! v1-born versioned files under `<state_dir>/review.lock`; the
 //! SQLite side is matching tables in the same `state.db` (review-era
-//! activation at v8; CI-rejection set at v10, issue #435).
+//! activation at v8; CI-rejection set at v10).
 //!
 //! Connection discipline: every load/persist helper takes a
 //! [`ReviewConn`] so SQLite operations run on the SAME connection
@@ -146,7 +146,7 @@ pub fn serialize_review_history(file: &ReviewHistoryFile) -> CaduceusResult<Stri
     })
 }
 
-/// Parse + validate `review_ci_rejections.json` (issue #435).
+/// Parse + validate `review_ci_rejections.json`.
 pub fn parse_review_ci_rejections(text: &str) -> CaduceusResult<CiRejectionFile> {
     const SCOPE: &str = "<review-ci-rejections>";
     let file: CiRejectionFile =
@@ -332,7 +332,7 @@ impl ReviewStore {
         }
     }
 
-    // --- CI rejections (issue #435) ----------------------------------------
+    // --- CI rejections ----------------------------------------
 
     /// Head SHAs recorded as CI-failed for one `(repo, pr)`.
     pub fn ci_rejected_head_shas(
@@ -385,7 +385,7 @@ impl ReviewStore {
         self.with_shared(|store, conn| store.load_queue(conn))
     }
 
-    /// Reaper-only revert (issue #371): return an `InProgress` review
+    /// Reaper-only revert: return an `InProgress` review
     /// entry to `Queued` with `next_attempt_at = now` and `attempts`
     /// deliberately UNCHANGED — the stale-claim reaper never burns
     /// retry budget. The caller has already determined staleness;
@@ -428,10 +428,10 @@ impl ReviewStore {
     /// inserted (generation bumped, publication re-armed) even when a
     /// `Queued` entry for the same key already exists — the existing
     /// entry is replaced in place. This is the deliberate same-SHA
-    /// re-review path (DAR §17, #335).
+    /// re-review path.
     ///
     /// An `InProgress` entry is NEVER replaced, for EITHER reason
-    /// (review feedback, #335): the replacement would orphan the
+    /// (review feedback): the replacement would orphan the
     /// running claim — the terminal transition would fail
     /// `review-claim-terminal-mismatch`, the digest-keyed claim file
     /// would never be unlinked, and every later `acquire_next_review`
@@ -451,10 +451,10 @@ impl ReviewStore {
     /// `review_generation`: both writes happen inside one exclusive
     /// section (one flock / one transaction), so a crash between the
     /// two writes is impossible. This is the load-bearing invariant
-    /// for the stale-publication guard (DAR §9.4).
+    /// for the stale-publication guard.
     ///
     /// This method is also the integration seam for future GitHub App
-    /// re-run controls (DAR §17): an App webhook handler calls it with
+    /// re-run controls: an App webhook handler calls it with
     /// the same reason, bypassing the comment-scan listener entirely.
     pub fn enqueue_review_with_reason(
         &self,
@@ -468,7 +468,7 @@ impl ReviewStore {
             let now = Utc::now();
             let key = review_queue_key(target);
 
-            // In-flight guard (review feedback, #335): never replace
+            // In-flight guard (review feedback): never replace
             // an InProgress entry, for either reason. Replacing it
             // orphans the running claim (terminal mismatch + a
             // never-unlinked digest-keyed claim file) and wedges the
@@ -480,7 +480,7 @@ impl ReviewStore {
                 }
             }
 
-            // Active-entry dedup (DAR §4.3 pointer + active-only
+            // Active-entry dedup (pointer + active-only
             // dedup). `ExplicitUserRequest` deliberately bypasses it
             // for Queued entries: the existing entry is REPLACED below
             // (same key, new generation) instead of returning
@@ -500,8 +500,8 @@ impl ReviewStore {
                 Some(existing_state) => {
                     let generation = existing_state.review_generation + 1;
                     existing_state.review_generation = generation;
-                    // Re-arm publication for the new generation (DAR
-                    // §9.4 + #310): without the reset a `Published` row
+                    // Re-arm publication for the new generation:
+                    // without the reset a `Published` row
                     // from generation N would permanently block
                     // generation N+1's publication, and retry debt from
                     // the old generation would be stale. The reset is
@@ -708,7 +708,7 @@ impl ReviewStore {
     /// queue's `requeue_infrastructure`: rate-limit observations,
     /// GitHub/git transport failures, local I/O, operator-cancel.
     /// Does NOT increment `attempts`; sets `next_attempt_at` to the
-    /// supplied timestamp (DAR §8.1's Infrastructure row). Releases
+    /// supplied timestamp (Infrastructure row). Releases
     /// the claim.
     pub fn requeue_infrastructure_review(
         &self,
@@ -730,11 +730,11 @@ impl ReviewStore {
         })
     }
 
-    /// Terminal NeedsAttention transition (mutation violation, DAR
-    /// §8.1): phase → `NeedsAttention` with block metadata;
+    /// Terminal NeedsAttention transition (mutation violation):
+    /// phase → `NeedsAttention` with block metadata;
     /// `attempts` is NOT incremented (retry cannot fix a contract
     /// violation, AC4); the claim is released. The caller
-    /// (`finish_mutation_violation` / #339) must NOT tear down the
+    /// (`finish_mutation_violation` /) must NOT tear down the
     /// review worktree on this route — the hint points at it as
     /// forensic evidence.
     pub fn route_review_to_needs_attention(
@@ -782,7 +782,7 @@ impl ReviewStore {
 
     // --- review state ------------------------------------------------------
 
-    /// Upsert the per-`(repo, pr)` state row. CAS guard (DAR §9.4):
+    /// Upsert the per-`(repo, pr)` state row. CAS guard:
     /// rejects the write when `state.review_generation` is LOWER than
     /// the stored generation — an older generation may append history
     /// but never regress the current pointer.
@@ -819,7 +819,7 @@ impl ReviewStore {
         })
     }
 
-    /// Finalizations due for publication (issue #310, DAR §9.1):
+    /// Finalizations due for publication:
     /// completed runs (history rows) whose generation is still CURRENT
     /// for their `(repo, pr)` and whose state row is not yet finalized
     /// (`publication_state != Published`). Each due entry carries the
@@ -827,10 +827,10 @@ impl ReviewStore {
     /// and head SHA (the history-row lookup key).
     ///
     /// The scan is history-driven by design: the durable result exists
-    /// BEFORE any publication attempt (DAR §9.1), so the finalizer can
+    /// BEFORE any publication attempt, so the finalizer can
     /// never be asked to publish a run that was never persisted. A row
     /// whose generation was superseded is skipped here — the newer
-    /// generation owns the presentation (DAR §9.4); the older run stays
+    /// generation owns the presentation; the older run stays
     /// in history only. `retry_or_fail_review` failures (execution
     /// retries) have no history row and never appear.
     ///
@@ -903,7 +903,7 @@ impl ReviewStore {
     /// Append one completed run. Rejects a duplicate
     /// `review_run_id`: an idempotent re-append of the SAME run is an
     /// error, not a dedup — the caller retried a completed
-    /// finalization and must not double-write (DAR §9.1 resume is
+    /// finalization and must not double-write (resume is
     /// idempotent via `sticky_comment_id`, not via history re-append).
     pub fn append_history(&self, row: ReviewHistoryRow) -> CaduceusResult<()> {
         validate_history_row(&row)?;
@@ -1436,7 +1436,7 @@ pub(crate) fn persist_queue_sqlite(
     queue: &ReviewQueueState,
 ) -> CaduceusResult<()> {
     // Mirror the issue queue's DELETE-then-INSERT persist shape; the
-    // review queue is tens of rows at Phase-1 scale.
+    // review queue is tens of rows at this scale.
     conn.execute("DELETE FROM review_queue_entries", [])
         .map_err(|e| corrupt_store(format!("cannot clear review_queue_entries: {e}")))?;
     for (key, entry) in &queue.entries {

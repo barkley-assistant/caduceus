@@ -1,16 +1,15 @@
-//! AC4 — out-of-order completion + stale-generation suppression
-//! (issue #314, DAR §9.4, §15).
+//! AC4 — out-of-order completion + stale-generation suppression.
 //!
 //! B admitted after A (higher `review_generation`), B finishes first →
 //! the sticky comment shows B; A's result persists in history only,
 //! and `review_publication_suppressed_stale_generation` is emitted for
 //! A. The suppression survives a restart (the state is durable).
 //!
-//! The ordering is FABRICATED by persist-then-bump (plan D4), not live
+//! The ordering is FABRICATED by persist-then-bump, not live
 //! timing: A completes and its result is in history at generation 1;
 //! B is admitted (generation bumps to 2) and completes; B finalizes
 //! first; A's finalization is driven with its generation-1
-//! `DueFinalization` and the §9.4 guard suppresses it.
+//! `DueFinalization` and the guard suppresses it.
 
 use caduceus::config::Config;
 use caduceus::github::{Client, HttpCache};
@@ -160,7 +159,7 @@ async fn b_before_a_leaves_sticky_b_and_suppresses_a() {
 
     // Both finalizes run under the subscriber: B publishes first (the
     // due-scan routes only B — A's generation is already superseded),
-    // then A's stale DueFinalization is suppressed by the §9.4 guard.
+    // then A's stale DueFinalization is suppressed by the guard.
     let out_b;
     let out_a;
     {

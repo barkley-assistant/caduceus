@@ -1,10 +1,10 @@
-//! Investigation removal tests (issue #331, DAR §4.4, §12, §13).
+//! Investigation removal tests.
 //!
-//! Release N+1 removes the Investigation active path. This binary
+//! V2.0.0 removes the Investigation active path. This binary
 //! pins the migration and behavior properties against the FROZEN
-//! fixtures from #327 plus the synthesized N-era fixture:
+//! fixtures plus the synthesized v1.0.0-era fixture:
 //!
-//! - AC2 (direct pre-N→N+1 upgrade): staging the frozen `pre-n`
+//! - AC2 (direct pre-2.0.0→v2.0.0 upgrade): staging the frozen `pre-n`
 //!   fixture and opening the store loads BOTH entries, terminates
 //!   the investigation row (`owner/r#23`) to `Skipped` with the
 //!   reconcile reason, leaves the code row (`owner/r#17`) untouched,
@@ -12,15 +12,15 @@
 //!   (`investigation_archived` with `source=reconcile/startup`, and
 //!   `review_migration_terminated_investigation`). Both backends.
 //!   Re-open is idempotent (second open terminates 0).
-//! - AC3 (N-era-v8→N+1): the synthesized v2-envelope fixture with an
+//! - AC3 (v1.0.0-era-v8→v2.0.0): the synthesized v2-envelope fixture with an
 //!   in-progress investigation row reconciles on open (JSON), and an
 //!   investigation row INSERTed into a copy of the frozen
 //!   `n-era/state.db` reconciles on open (SQLite — in-test INSERT
 //!   keeps a generated binary artefact out of git).
-//! - Negative parse test (AC4): the N-era investigation entry STILL
-//!   PARSES in N+1 — the snapshot saw the row with
+//! - Negative parse test (AC4): the v1.0.0-era investigation entry STILL
+//!   PARSES in v2.0.0 — the snapshot saw the row with
 //!   `ticket_type == Investigation` before the termination
-//!   assertions. This plus the pre-N tests is the CI exercise for
+//!   assertions. This plus the pre-2.0.0 tests is the CI exercise for
 //!   "legacy parsing still works".
 //! - AC1 (admission rejection): `StateStore::enqueue` rejects
 //!   `TicketType::Investigation` with the
@@ -34,7 +34,7 @@
 //! before loading, so the tests are hermetic and never mutate the
 //! committed artefacts. Tracing captures use the
 //! `serial_test::serial` + `tracing_appender::non_blocking` discipline
-//! (`tracing_core` caches callsite interest process-wide, the #167
+//! (`tracing_core` caches callsite interest process-wide, the
 //! finding).
 
 use std::path::{Path, PathBuf};
@@ -85,9 +85,7 @@ fn capture(body: impl FnOnce(), capture: &Path) -> String {
     std::fs::read_to_string(capture).expect("read capture file")
 }
 
-// ---------------------------------------------------------------------------
-// Frozen fixtures (#327) + synthesized N-era fixture (#331)
-// ---------------------------------------------------------------------------
+// Frozen fixtures + synthesized v1.0.0-era fixture
 
 const PRE_N_DB: &[u8] = include_bytes!("../fixtures/state/pre-n/state.db");
 const PRE_N_JSON: &str = include_str!("../fixtures/state/pre-n/state.json");
@@ -106,7 +104,7 @@ fn investigation_issue_key() -> IssueKey {
 }
 
 /// The shared AC2 assertions: after opening a store on the staged
-/// pre-N fixture, the investigation entry is `Skipped` with the
+/// Pre-2.0.0 fixture, the investigation entry is `Skipped` with the
 /// reconcile reason, the code entry is untouched `Queued`, both
 /// entries survive, and both audit events fired.
 fn assert_pre_n_reconciled(store: &StateStore, capture_body: &str) {
@@ -174,9 +172,7 @@ fn assert_pre_n_reconciled(store: &StateStore, capture_body: &str) {
     );
 }
 
-// ---------------------------------------------------------------------------
-// AC2 — direct pre-N → N+1 upgrade (JSON backend)
-// ---------------------------------------------------------------------------
+// AC2 — direct pre-2.0.0 → v2.0.0 upgrade (JSON backend)
 
 #[test]
 #[serial_test::serial]
@@ -242,9 +238,7 @@ fn pre_n_json_reconcile_is_idempotent() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// AC2 — direct pre-N → N+1 upgrade (SQLite backend)
-// ---------------------------------------------------------------------------
+// AC2 — direct pre-2.0.0 → v2.0.0 upgrade (SQLite backend)
 
 #[test]
 fn pre_n_sqlite_reconciles_on_open() {
@@ -305,12 +299,10 @@ fn pre_n_sqlite_reconcile_is_idempotent() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// AC3 — N-era-v8 store with a live investigation row
-// ---------------------------------------------------------------------------
+// AC3 — v1.0.0-era-v8 store with a live investigation row
 
-/// Negative parse test + reconcile: the N-era investigation entry
-/// still parses in N+1 (the snapshot SAW the row as Investigation
+/// Negative parse test + reconcile: the v1.0.0-era investigation entry
+/// still parses in v2.0.0 (the snapshot SAW the row as Investigation
 /// before termination), then reconciles to Skipped. JSON backend.
 #[test]
 #[serial_test::serial]
@@ -465,9 +457,7 @@ fn admission_rejected() {
     assert_eq!(snap.entries.len(), 1, "code entry admitted");
 }
 
-// ---------------------------------------------------------------------------
-// Claim-file safety (plan §5 risk checkpoint)
-// ---------------------------------------------------------------------------
+// Claim-file safety (plan risk checkpoint)
 
 /// A terminated-in-flight row may leave a claim file under `claims/`.
 /// The reconcile pass unlinks it (mirror of `skip()`'s

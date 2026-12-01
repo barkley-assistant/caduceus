@@ -7,7 +7,7 @@
 //! `cfg.attic_retention_days`.
 //!
 //! Archives are plain `.tar` files. The repository does not depend on
-//! `zstd`, so compression is intentionally omitted per the issue #177
+//! `zstd`, so compression is intentionally omitted per the
 //! scope ("use plain `.tar` if `zstd` is not already a dependency").
 
 use std::fs;

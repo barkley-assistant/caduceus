@@ -14,21 +14,20 @@
 //!    push` exercise real git subprocesses without github.com. The
 //!    origin host is `127.0.0.1`, which matches the wiremock api_base
 //!    host and satisfies `validate_origin_host` (REQ-04, AC-02).
-//! 4. Disposable `HERMES_HOME` tempdir (REQ-03).
+//! 4. Disposable `HERMES_HOME` tempdir.
 //! 5. Hermes binary gate — skip gracefully when `hermes` is not on
-//!    `PATH` (REQ-02).
+//!    `PATH`.
 //! 6. Hermes lifecycle — install + enable the plugin, `setup` twice
 //!    (idempotent), `doctor` (exit 0 or 2), `status` (AC-01, AC-02).
 //! 7. Dry-run tick — the release binary runs one tick in dry-run mode
 //!    against wiremock + the disposable origin. Asserts zero GitHub
-//!    mutations and zero pushes (AC-05).
+//!    mutations and zero pushes.
 //! 8. Scheduled non-dry tick — the release binary runs one code-ticket
 //!    tick to completion. Asserts exactly one commit, one branch push,
 //!    one PR creation, one public comment, zero merges, the issue
-//!    remaining open, and zero unexpected label mutations (AC-06,
-//!    AC-07, AC-08).
+//!    remaining open, and zero unexpected label mutations.
 //! 9. Record the request log, object IDs, run ID, PR URL, and cleanup
-//!    evidence in `tests/canary_report.txt` (AC-04, AC-09).
+//!    evidence in `tests/canary_report.txt` (AC-09).
 //!
 //! ## Run
 //!
@@ -87,9 +86,7 @@ const REPO: &str = "repo";
 const ISSUE_NUMBER: u64 = 47;
 const CODE_LABEL: &str = "autofix";
 
-// ---------------------------------------------------------------------------
-// Harness: hermes binary gate (REQ-02).
-// ---------------------------------------------------------------------------
+// Harness: hermes binary gate.
 
 /// Resolve `hermes` on `PATH`. Honours a `HERMES_BIN` override, then
 /// `which::which("hermes")`. Returns `None` when absent so the caller
@@ -107,9 +104,7 @@ fn find_hermes() -> Option<PathBuf> {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Harness: commit SHA + release binary provenance (REQ-05, AC-01, AC-04).
-// ---------------------------------------------------------------------------
+// Harness: commit SHA + release binary provenance (AC-01).
 
 /// `git rev-parse HEAD` at test start. Captured before any canary work so
 /// it identifies the exact source the binary was built from.
@@ -127,7 +122,7 @@ fn commit_sha() -> String {
 /// setup` produces and the daemon runs; building it here guarantees a
 /// fresh artifact whose digest is recorded for human review.
 ///
-/// Deviation note: REQ-05 says "into a tempdir". Building into a
+/// Deviation note: says "into a tempdir". Building into a
 /// separate `--target` tempdir would force a redundant cold LTO
 /// rebuild (the crate has `lto = "thin"`, `codegen-units = 1`), doubling
 /// canary runtime without changing the recorded digest. We build into
@@ -169,9 +164,7 @@ fn build_release_binary() -> (PathBuf, String) {
     (bin, digest)
 }
 
-// ---------------------------------------------------------------------------
-// Harness: isolated HERMES_HOME tempdir (REQ-03).
-// ---------------------------------------------------------------------------
+// Harness: isolated HERMES_HOME tempdir.
 
 fn hermetic_home(label: &str) -> (TempDir, PathBuf) {
     let dir = TempDir::with_prefix(format!("caduceus-canary-{label}-"))
@@ -305,7 +298,7 @@ fn write_config(
     ));
     yaml.push_str(&format!("  ticket_label_code: \"{}\"\n", CODE_LABEL));
     // `ticket_label_investigation` is intentionally NOT set: the key
-    // was removed (#382) and a config carrying it now fails at parse
+    // was removed and a config carrying it now fails at parse
     // time with serde's generic unknown-field error.
     yaml.push_str(&format!("  dry_run: {}\n", dry_run));
     yaml.push_str("  reduced_containment_acknowledged: true\n");
@@ -429,9 +422,7 @@ async fn mount_github_surface(gh: &MockGitHub) {
     let _ = rl_headers;
 }
 
-// ---------------------------------------------------------------------------
-// Harness: write the canary report (AC-04, AC-09).
-// ---------------------------------------------------------------------------
+// Harness: write the canary report (AC-09).
 
 struct CanaryRecord {
     commit_sha: String,
@@ -475,7 +466,7 @@ fn write_canary_report(rec: &CanaryRecord) {
 
 #[tokio::test]
 async fn release_binary_canary() {
-    // --- REQ-02: hermes binary gate ---
+    // --- hermes binary gate ---
     let hermes = match find_hermes() {
         Some(h) => h,
         None => {
@@ -484,7 +475,7 @@ async fn release_binary_canary() {
         }
     };
 
-    // --- REQ-05 / AC-01 / AC-04: binary provenance ---
+    // --- / AC-01 / binary provenance ---
     let commit = commit_sha();
     let (bin_path, binary_sha256) = build_release_binary();
     assert!(!commit.is_empty(), "commit SHA must be non-empty");
@@ -511,7 +502,7 @@ async fn release_binary_canary() {
     );
     let main_before = origin.main_commit_count();
 
-    // --- REQ-03: disposable HERMES_HOME + workdir_base + state dirs ---
+    // --- disposable HERMES_HOME + workdir_base + state dirs ---
     let (_home_dir, home) = hermetic_home("home");
     let root = TempDir::with_prefix("caduceus-canary-root-").expect("root tempdir");
     // Each phase (dry-run, scheduled) gets its OWN workdir_base + main
@@ -616,9 +607,7 @@ async fn release_binary_canary() {
         );
     }
 
-    // ---------------------------------------------------------------
-    // AC-05: dry-run tick — zero GitHub mutations, zero pushes.
-    // ---------------------------------------------------------------
+    // Dry-run tick — zero GitHub mutations, zero pushes.
     let worker = write_worker(root.path());
     let dry_config = dry_state.join("config.yaml");
     write_config(
@@ -685,9 +674,7 @@ async fn release_binary_canary() {
         "AC-05: dry-run must not push any automation branch; found {dry_refs:?}"
     );
 
-    // ---------------------------------------------------------------
-    // AC-06 / AC-07 / AC-08: scheduled non-dry code ticket.
-    // ---------------------------------------------------------------
+    // / / scheduled non-dry code ticket.
     let sched_config = sched_state.join("config.yaml");
     write_config(
         &sched_config,
@@ -753,7 +740,7 @@ async fn release_binary_canary() {
         );
     }
 
-    // AC-07: exactly one PR creation + one public comment.
+    // Exactly one PR creation + one public comment.
     let sched_paths = gh.path_counts();
     let pr_posts = sched_paths
         .get("/repos/owner/repo/pulls")
@@ -777,7 +764,7 @@ async fn release_binary_canary() {
         "AC-07: exactly one public comment POST; path tally={comment_posts}"
     );
 
-    // AC-08: zero merges (no PUT), issue remains open (no PATCH to
+    // Zero merges (no PUT), issue remains open (no PATCH to
     // /issues/47), zero unexpected label mutations (no PATCH at all to
     // the issue).
     assert_eq!(
@@ -802,7 +789,7 @@ async fn release_binary_canary() {
         "AC-08: zero unexpected label mutations (no PATCH at all); got {sched_patches}"
     );
 
-    // AC-07: exactly one commit + one branch push to the disposable
+    // Exactly one commit + one branch push to the disposable
     // origin. The bare repo gained exactly one automation/ branch with
     // exactly one commit beyond main.
     let pushed: Vec<String> = origin
@@ -825,7 +812,7 @@ async fn release_binary_canary() {
         "AC-07: pushed branch must have exactly one commit beyond main; got {beyond}"
     );
 
-    // --- AC-04 / AC-09: record provenance + request log ---
+    // --- / AC-09: record provenance + request log ---
     let request_log = format!(
         "total={} GET={} POST={} PATCH={} PUT={} DELETE={} pr_post={} comment_post={} pr_url=https://github.com/owner/repo/pull/4242",
         sched_counts_after.total(),

@@ -597,7 +597,7 @@ fn renders_tmpfs() {
 }
 
 /// `--shm-size` is gone; `/dev/shm` is declared via the dual tmpfs
-/// list (design D7).
+/// list.
 #[test]
 fn shm_size_is_not_emitted() {
     let (spec, _, _, _, _) = default_fixture();
@@ -627,7 +627,7 @@ fn renders_environment() {
 
 /// The full canonical `CADUCEUS_*` set is emitted as `-e` entries in
 /// canonical order, with the container-side worktree/result paths
-/// (issue #243). No credential variable is ever emitted.
+///. No credential variable is ever emitted.
 #[test]
 fn renders_canonical_environment_entries() {
     let (spec, _, _, _, _) = default_fixture();
@@ -690,10 +690,8 @@ fn renders_env_files_in_slice_order() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// File-only transport (issue #249; design D4): a supplied env file is
+// File-only transport (design D4): a supplied env file is
 // authoritative — zero `-e` tokens, so no env value reaches argv.
-// ---------------------------------------------------------------------------
 
 /// OCI file-mode render emits exactly one `--env-file <path>` and
 /// ZERO `-e` tokens for any `spec.environment` entry.
@@ -812,7 +810,7 @@ fn renders_network_none_by_default() {
     assert_eq!(argv[pos + 1], "none");
 }
 
-/// Host networking was removed (breaking, issue #245): the rendered
+/// Host networking was removed (breaking): the rendered
 /// argv must never carry `--network host` — the only value after
 /// `--network` is `none`, for both engines.
 #[test]
@@ -835,7 +833,7 @@ fn renders_network_none_never_host() {
 
 /// `--memory-swap` is pinned EQUAL to `--memory` (no swap doubling)
 /// and both `--log-opt max-size=10m` / `--log-opt max-file=3` entries
-/// are present, for BOTH engines (issue #245).
+/// are present, for BOTH engines.
 #[test]
 fn renders_memory_swap_pinned_and_bounded_log_opts() {
     for engine in [SandboxEngine::Docker, SandboxEngine::Podman] {
@@ -872,7 +870,7 @@ fn renders_memory_swap_pinned_and_bounded_log_opts() {
     }
 }
 
-/// Deny tripwire (issue #245): the rendered argv for BOTH engines
+/// Deny tripwire: the rendered argv for BOTH engines
 /// contains NO `--device`, NO `--pid host` / `--ipc host` /
 /// `--uts host`, NO `--network host`, and no engine/runtime socket
 /// substring. The renderer structurally cannot emit these; this test
@@ -1052,9 +1050,7 @@ fn renderer_has_no_side_effect_imports() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// PR-target `-e` fallback (DAR §6.1, D5)
-// ---------------------------------------------------------------------------
+// PR-target `-e` fallback
 
 /// The `-e` fallback list mirrors the resolved target: a PR-target
 /// spec (detected via `CADUCEUS_WORK_TARGET=pr` in its environment)
@@ -1065,7 +1061,7 @@ fn pr_target_e_fallback_renders_pr_vars_and_no_issue_vars() {
     let root = Path::new(ROOT);
     let cfg = Config::test_defaults(root);
     // PR-review worktrees live under the canonical review root (the
-    // target-aware allow-list, #303); the renderer test only needs the
+    // target-aware allow-list); the renderer test only needs the
     // spec to resolve.
     let worktree = cfg
         .repo_storage_root

@@ -1,6 +1,6 @@
 """Regression tests for the HERMES_HOME injection into daemon subprocesses.
 
-Issue #263: `hermes caduceus status` failed in shells that do not export
+`hermes caduceus status` failed in shells that do not export
 HERMES_HOME because the adapter inherited the caller env verbatim. The
 adapter must inject its computed default only when the variable is unset.
 """
@@ -39,7 +39,7 @@ class TestHermesHomeInjection:
         self, adapter, monkeypatch, isolated_hermes_home: Path
     ) -> None:
         """The child env carries _hermes_home()'s value when the parent
-        env does not export HERMES_HOME (the #263 regression)."""
+        env does not export HERMES_HOME (the regression)."""
         monkeypatch.delenv("HERMES_HOME", raising=False)
         captured: list[dict] = []
 

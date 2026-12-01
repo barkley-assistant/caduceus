@@ -1,4 +1,4 @@
-"""Chained binary OCI-readiness check tests (issue #414, AC-1).
+"""Chained binary OCI-readiness check tests (AC-1).
 
 The wrapper chains the binary's ``caduceus doctor --json --skip-canary``
 and maps the report verdict into the unified report. The subprocess is
@@ -162,7 +162,7 @@ def test_oci_readiness_timeout_is_warn(
     capsys: pytest.CaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A hung/timed-out binary doctor is advisory, never blocking (D8)."""
+    """A hung/timed-out binary doctor is advisory, never blocking."""
     _stub_doctor(
         adapter,
         monkeypatch,
@@ -203,7 +203,7 @@ def test_oci_readiness_skip_canary_in_argv(
     capsys: pytest.CaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The chained call skips the diagnostic canary to stay inside the timeout (D8)."""
+    """The chained call skips the diagnostic canary to stay inside the timeout."""
     argv_sink: List[List[str]] = []
     _stub_doctor(adapter, monkeypatch, stdout=json.dumps(READY_REPORT), argv_sink=argv_sink)
 

@@ -1,4 +1,4 @@
-//! Step-6.5a review drain tests (issue #339, DAR §5): the tick's
+//! Step-6.5a review drain tests: the tick's
 //! review-claim loop bounded by `max_reviews_per_tick`, gated by
 //! `auto_review.enabled`, and inert in dry-run mode.
 //!

@@ -207,7 +207,7 @@ fn dry_run_investigation_flag_is_ignored_in_n_plus_1() {
     // The `investigation` field on `WorkerResult` is retained for
     // parse compat (see the removal checklist in
     // src/state/queue/legacy_investigation.rs) but is IGNORED by the
-    // dry-run renderer in N+1 (issue #331): the proposed
+    // dry-run renderer in v2.0.0: the proposed
     // investigation comment is always `None`.
     let base = tempfile::tempdir().expect("base");
     let _cfg = empty_config(base.path());

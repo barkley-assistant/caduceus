@@ -4,7 +4,7 @@
 //! [`discover_watched_repos`] returns either the configured repo list or the
 //! user's accessible, non-archived repositories. [`poll_code`] polls the
 //! single `ticket_label_code` trigger label across all watched repos.
-//! Investigation polling was removed in release N+1 (issue #331); the
+//! Investigation polling was removed in v2.0.0; the
 //! `TicketType::Investigation` variant survives as terminal-never-admitted.
 
 use std::collections::BTreeSet;

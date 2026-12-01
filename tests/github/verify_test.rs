@@ -8,7 +8,7 @@
 //!   `Skip` (transferred).
 //!
 //! (The both-label ambiguity case was removed with the investigation
-//! feature in N+1, issue #331 — a single trigger label remains.)
+//! feature in v2.0.0, — a single trigger label remains.)
 
 use caduceus::config::Config;
 use caduceus::error::CaduceusError;

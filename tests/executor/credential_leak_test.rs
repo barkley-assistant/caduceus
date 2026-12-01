@@ -1,5 +1,4 @@
-//! Adversarial credential-leak tests for the OCI executor (issue
-//! #249; spec R6; design D7).
+//! Adversarial credential-leak tests for the OCI executor (spec R6).
 //!
 //! These tests verify that secret credentials and resolved
 //! `pass_env` values never leak through argv, log output, `Debug`
@@ -147,7 +146,7 @@ fn leak_via_log() {
             "export CADUCEUS_GITHUB_TOKEN=ghp_xyz789",
             "export CADUCEUS_GITHUB_TOKEN=<redacted>",
         ),
-        // Env-file paths are never loggable content (issue #249).
+        // Env-file paths are never loggable content.
         (
             "using env file /state/oci-runs/r1/caduceus_env_01ABC.env",
             "using env file /state/oci-runs/r1/<redacted>",

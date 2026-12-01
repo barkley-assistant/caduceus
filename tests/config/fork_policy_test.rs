@@ -1,8 +1,7 @@
-//! Trust-policy matrix for `auto_review.fork_policy.allow_fork_prs`
-//! (issue #337, Phase 2).
+//! Trust-policy matrix for `auto_review.fork_policy.allow_fork_prs`.
 //!
 //! The fork policy is a per-repo OPT-IN list, default OFF: an absent
-//! or empty `fork_policy` block preserves Phase-1 behaviour (every
+//! or empty `fork_policy` block preserves default behaviour (every
 //! fork PR skipped with `review_skipped_fork_unsupported`). Listing
 //! a slug opts that repo into fork PR review via the quarantine
 //! fetch path.
@@ -10,7 +9,7 @@
 //! Matrix coverage:
 //!
 //! - absent `fork_policy` block => resolved `fork_policy` is `None`
-//!   (default off, Phase-1 preserved);
+//!   (default off, preserved);
 //! - `allow_fork_prs: ["owner/repo"]` where the slug IS in
 //!   `watched_repos` => resolved list contains the slug;
 //! - malformed slugs (`"owner"`, `"/repo"`, `"owner/"`) => `from_raw`

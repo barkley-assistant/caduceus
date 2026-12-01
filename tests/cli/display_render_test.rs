@@ -1,5 +1,5 @@
-//! Interactive-vs-plain rendering for the CLI's human surfaces (issue
-//! #413), driven through the library's `display` module.
+//! Interactive-vs-plain rendering for the CLI's human surfaces,
+//! driven through the library's `display` module.
 //!
 //! The renderers live in two crates: `render_human` (status) and the two
 //! queue renderers are library code (`src/daemon/status.rs`,
