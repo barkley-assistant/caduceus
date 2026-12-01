@@ -1,4 +1,4 @@
-//! Fork quarantine primitive tests (issue #337, Phase 2).
+//! Fork quarantine primitive tests.
 //!
 //! Proves the per-PR quarantine clone end-to-end against real local
 //! remotes:

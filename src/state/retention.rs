@@ -91,7 +91,7 @@ pub fn prune_backups(state_dir: &Path, retention_days: u64) -> CaduceusResult<u6
 }
 
 /// Prune finished-run artifacts from `<state_dir>/runs/` older
-/// than `retention_days` (issue #403). Eligible classes, by
+/// than `retention_days`. Eligible classes, by
 /// suffix — the run-id prefix is an opaque ULID:
 ///
 /// - Worker transcripts (`<run_id>.log`)
@@ -107,7 +107,7 @@ pub fn prune_backups(state_dir: &Path, retention_days: u64) -> CaduceusResult<u6
 /// always carry a fresh mtime. Any file whose mtime is within
 /// the last hour is skipped unconditionally — the sweep can
 /// never delete an in-flight run's heartbeat and make the
-/// worktree GC reap a live worktree (the #177 bug class). A
+/// worktree GC reap a live worktree (the bug class). A
 /// heartbeat older than the cutoff is already inert for GC
 /// (it skips stale heartbeats), so pruning it changes no GC
 /// decision.

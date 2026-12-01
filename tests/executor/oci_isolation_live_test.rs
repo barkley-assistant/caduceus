@@ -1,5 +1,4 @@
-//! Gated live engine tests for the OCI sandbox isolation invariants
-//! (design D8, issue #244).
+//! Gated live engine tests for the OCI sandbox isolation invariants.
 //!
 //! Every test in this file is gated behind the
 //! `CADUCEUS_RUN_ISOLATION_TESTS` env var and is expected to be
@@ -21,7 +20,7 @@
 //! - per-mode identity canaries (rootful Docker, rootless Docker,
 //!   Podman `keep-id`).
 //! - adversarial `.git` shadow read/write tests.
-//! - the live adversarial certification cases (issue #252): host
+//! - the live adversarial certification cases: host
 //!   sentinel / daemon-state / other-repo unreachability, writable
 //!   surface contract, capabilities + no-new-privileges, runtime
 //!   socket + device absence, resource boundaries (memory OOM,
@@ -35,7 +34,7 @@
 //! `CADUCEUS_LIVE_TEST_IMAGE=<digest-pinned reference image>` and runs
 //! this file via nextest `--run-ignored all`, making this suite the
 //! merge-blocking live security gate for executor/security-relevant
-//! changes (issue #252). The checklist→test mapping is asserted by
+//! changes. The checklist→test mapping is asserted by
 //! `tests/executor/certification_mapping_test.rs` and documented in
 //! `docs/certification/oci-certification.md`.
 
@@ -741,13 +740,13 @@ fn git_shadow_write_rejected() {
 }
 
 /// `git commit`/`git push` from inside the review container fail
-/// because the `.git` shadow is read-only (DAR §6.4: mutation of git
+/// because the `.git` shadow is read-only (mutation of git
 /// metadata is prevented by the RO `.git` shadow — no commit/push/
 /// branch-switch from inside the container). This is the denied
 /// operation a compromised worker would actually attempt; the
 /// existing `git_shadow_write_rejected` proves the shadow file is
 /// byte-identical after a direct write, this proves the *git
-/// operation* itself is denied. The real model (DAR §6.4 reality
+/// operation* itself is denied. The real model (reality
 /// clause) is asserted, not a stronger imaginary one: `/workspace`
 /// itself is RW — only `.git` is the RO shadow.
 ///
@@ -870,9 +869,7 @@ fn git_shadow_dir_variant_is_empty_and_read_only() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Disk-fill watchdog (issue #245, task 13.2)
-// ---------------------------------------------------------------------------
+// Disk-fill watchdog (task 13.2)
 
 /// The host disk-pressure watchdog terminates an in-flight OCI run via
 /// the existing stop path and refuses new dispatch with
@@ -1142,9 +1139,7 @@ fn disk_pressure_watchdog_terminates_in_flight_and_refuses_new_dispatch() {
     assert_eq!(recovered, PressureState::Healthy);
 }
 
-// ---------------------------------------------------------------------------
-// Live adversarial certification suite (issue #252)
-// ---------------------------------------------------------------------------
+// Live adversarial certification suite
 //
 // Each case drives the REAL engine through the typed
 // resolve → render → lifecycle pipeline and asserts worker-side

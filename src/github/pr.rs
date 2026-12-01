@@ -6,7 +6,7 @@
 //! deleted). [`list_pull_requests`] follows `rel="next"` Link
 //! headers with the daemon-wide page cap and per-page rate-limit
 //! check; [`fetch_pull_request`] maps a 404 to `Ok(None)`
-//! (auto-review gone-state B, §9.3 of the spec);
+//! (auto-review gone-state B, of the spec);
 //! [`create_pr_comment`] and [`update_pr_comment`] ride the
 //! public-voice gate ([`check_voice_or_error`],
 //! `VoiceChannel::Comment`) before any HTTP.
@@ -91,7 +91,7 @@ where
 /// List pull requests for *owner/repo*.
 ///
 /// `state=all` is deliberate: the auto-review discovery step needs
-/// closed/merged rows as discrimination inputs too (§5.1). The
+/// closed/merged rows as discrimination inputs too. The
 /// loop follows `Link: rel="next"` headers, caps at
 /// [`MAX_PAGES_PER_ENDPOINT`] with a hard error (never silent
 /// truncation), and surfaces a typed [`CaduceusError::RateLimited`]
@@ -136,8 +136,8 @@ pub async fn list_pull_requests(
 /// Fetch a single pull request by number.
 ///
 /// A 404 surfaces from the transport as
-/// [`CaduceusError::GitHubApi { status: 404, .. }`] and maps to
-/// `Ok(None)` — the auto-review gone-state B input (§9.3, "never
+/// [`CaduceusError::GitHubApi { status: 404,.. }`] and maps to
+/// `Ok(None)` — the auto-review gone-state B input ("never
 /// recreate"). Every other error propagates unchanged; a 200 body
 /// that does not parse as a [`PullRequestDetail`] is a malformed
 /// response error.
@@ -166,8 +166,7 @@ pub async fn fetch_pull_request(
 /// The public-voice gate runs **before any HTTP**: a rejected body
 /// returns [`CaduceusError::Other`] without touching the network.
 /// On success the comment `id` is parsed from the 201 response so
-/// the caller can persist it as `ReviewState.sticky_comment_id`
-/// (§9.2).
+/// the caller can persist it as `ReviewState.sticky_comment_id`.
 pub async fn create_pr_comment(
     client: &Client,
     cfg: &Config,
@@ -202,7 +201,7 @@ pub async fn create_pr_comment(
 ///
 /// Same voice gate as [`create_pr_comment`]; a non-2xx (e.g. a 404
 /// when a human deleted the comment) arrives from the transport as
-/// [`CaduceusError::GitHubApi`] and propagates — the caller (#310)
+/// [`CaduceusError::GitHubApi`] and propagates — the caller
 /// discriminates gone-state A from it.
 pub async fn update_pr_comment(
     client: &Client,

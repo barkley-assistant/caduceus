@@ -35,7 +35,6 @@
 //! `reset_at` timestamp.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -128,7 +127,7 @@ impl StateMeta {
 #[serde(rename_all = "snake_case")]
 pub enum TickOutcome {
     /// A worker run completed successfully (code ticket or dry-run
-    /// preview; the investigation route was removed in N+1).
+    /// preview; the investigation route was removed in v2.0.0).
     Processed,
     /// Every poll response was a cached 304 — no eligible
     /// entry exists.
@@ -565,7 +564,7 @@ impl CadenceGate {
     /// completed tick's values. Advancing either from the skip's own
     /// timestamp makes the next invocation land inside the freshly
     /// slid window too — a self-perpetuating skip loop whenever the
-    /// cron period is at or below `poll_interval_seconds` (#384).
+    /// cron period is at or below `poll_interval_seconds`.
     pub fn record_tick_finished(
         &self,
         now: DateTime<Utc>,
@@ -591,13 +590,13 @@ impl CadenceGate {
             // poll is still whatever the last completed tick
             // computed. Sliding this (or `last_tick_finished`)
             // forward re-arms the gate from the skip itself and
-            // turns cron jitter into a permanent skip loop (#384).
+            // turns cron jitter into a permanent skip loop.
             TickOutcome::SkippedCadence => None,
             _ => Some(now + chrono::Duration::seconds(poll_interval_seconds as i64)),
         };
         self.store.update(|meta| {
             // Same invariant for the gate base: only a tick that did
-            // work may move `last_tick_finished` (#384).
+            // work may move `last_tick_finished`.
             if outcome != TickOutcome::SkippedCadence {
                 meta.last_tick_finished = Some(now);
             }
@@ -897,11 +896,4 @@ fn truncate_message(message: &str) -> String {
         end -= 1;
     }
     message[..end].to_string()
-}
-
-/// Convenience used by tests to produce a stable hashmap of
-/// rate-limit timestamps for assertion.
-#[allow(dead_code)]
-pub fn rate_limit_index() -> BTreeMap<&'static str, RateLimitObservation> {
-    BTreeMap::new()
 }

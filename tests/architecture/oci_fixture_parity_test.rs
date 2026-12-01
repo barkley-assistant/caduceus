@@ -1,6 +1,6 @@
 //! Fixture-parity contract for the OCI worker reference image.
 //!
-//! Design D6: the reference image
+//! Design: the reference image
 //! (`plugin-assets/worker-reference-image/`) is a test fixture, a CI
 //! artifact, and an operator example, while OCI tests that need a real
 //! container use the *unrelated* fixture image
@@ -31,7 +31,7 @@ const CADUCEUS_ENV_SCRIPT: &str = "plugin-assets/worker-reference-image/scripts/
 
 /// The only test files allowed to reference the reference image: the
 /// new smoke, parity, independence files, and the live OCI
-/// certification suite (issue #252), whose whole purpose is certifying
+/// certification suite, whose whole purpose is certifying
 /// the real reference image (and any digest-pinned image) against the
 /// sandbox boundaries.
 const ALLOWED_REFERENCE_REFERENCING_TESTS: &[&str] = &[

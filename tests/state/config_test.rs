@@ -481,9 +481,9 @@ fn state_backend_invalid_value_is_rejected() {
     assert!(msg.contains("json") && msg.contains("sqlite"), "got: {msg}");
 }
 
-// Legacy key removal (issue #382)
+// Legacy key removal
 
-// Legacy `ticket_label_investigation` key removed (issue #382).
+// Legacy `ticket_label_investigation` key removed.
 // A config carrying it now fails at PARSE time with serde's generic
 // unknown-field error — no special-casing, no guided message.
 
@@ -508,13 +508,13 @@ fn removed_investigation_key_fails_at_parse_as_unknown_field() {
     );
 }
 
-// Legacy emoji label translation (DAR §12)
+// Legacy emoji label translation
 //
 // `from_raw` translates explicit legacy emoji trigger-label values to
-// the canonical labels at read time (docs/architecture/auto-review.md
-// §12), emitting a one-time warn. Exact match only; deliberate
+// the canonical labels at read time (docs/architecture/auto-review.md),
+// emitting a one-time warn. Exact match only; deliberate
 // non-legacy values pass through untouched. (The investigation-side
-// translation entries were removed with the key in N+1, issue #331.)
+// translation entries were removed with the key in v2.0.0.)
 
 #[test]
 fn from_raw_translates_legacy_emoji_code_label() {

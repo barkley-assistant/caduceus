@@ -1,14 +1,14 @@
-//! Review-era activation tests (issue #295, AC2): the envelope bump
-//! is atomic with the review structures, pre-#295 binaries are
+//! Review-era activation tests (AC2): the envelope bump
+//! is atomic with the review structures, earlier binaries are
 //! structurally locked out, and v8 == exactly the schema this change
 //! implements.
 //!
-//! The rejection contract cannot ship an actual pre-#295 binary in a
-//! test, so it is pinned structurally: the same code path a pre-#295
-//! binary takes on #295-era state (newer-version gate) is exercised
-//! with a further-future version (JSON v3, SQLite v99). A pre-#295
+//! The rejection contract cannot ship an actual earlier binary in a
+//! test, so it is pinned structurally: the same code path an earlier
+//! binary takes on legacy state (newer-version gate) is exercised
+//! with a further-future version (JSON v3, SQLite v99). An earlier
 //! binary has `QUEUE_FILE_VERSION = 1` / `SCHEMA_VERSION = 7`, so
-//! #295-era state (2 / 8) hits exactly those branches.
+//! Legacy state (2 / 8) hits exactly those branches.
 
 use caduceus::queue::{parse_queue_state, StateStore, QUEUE_FILE_VERSION};
 use caduceus::store::{open, sqlite_migration_chain, SCHEMA_VERSION};
@@ -29,7 +29,7 @@ fn temp_dir(tag: &str) -> PathBuf {
     dir
 }
 
-/// The real pre-#295 v7-era DDL (v6 tables + `oci_runs`, no review
+/// The real earlier v7-era DDL (v6 tables + `oci_runs`, no review
 /// tables) — the era shape `migration_framework_test`'s harness also
 /// encodes.
 const V7_ERA_DDL: &str = "
@@ -57,7 +57,7 @@ fn pre_295_json_state_parses_as_v2_in_place() {
     assert_eq!(parsed.version, QUEUE_FILE_VERSION);
     assert_eq!(parsed.entries.len(), 1);
 
-    // The real store-open path also accepts the pre-#295 file.
+    // The real store-open path also accepts the earlier file.
     let store = StateStore::open(&dir).expect("open store on v1 file");
     let snap = store.snapshot().unwrap();
     assert_eq!(snap.version, QUEUE_FILE_VERSION);
@@ -123,8 +123,8 @@ fn pre_295_sqlite_v7_opens_and_migrates_to_v8() {
 #[test]
 fn pre_295_binary_rejection_is_structural() {
     // JSON: the newer-version branch keys on state.version >
-    // QUEUE_FILE_VERSION. A pre-#295 binary (QUEUE_FILE_VERSION = 1)
-    // hits exactly this branch on a #295-era v2 state.json; we pin the
+    // QUEUE_FILE_VERSION. An earlier binary (QUEUE_FILE_VERSION = 1)
+    // hits exactly this branch on a legacy v2 state.json; we pin the
     // branch with version 3.
     let bad = r#"{"version":3,"entries":{}}"#;
     let err = parse_queue_state(bad).expect_err("v3 rejected");
@@ -145,7 +145,7 @@ fn pre_295_binary_rejection_is_structural() {
     }
 
     // SQLite: same shape — a version-99 db hits the same gate a
-    // pre-#295 binary (SCHEMA_VERSION = 7) would hit on a current db.
+    // earlier binary (SCHEMA_VERSION = 7) would hit on a current db.
     let dir = temp_dir("sqlite-future");
     let db_path = dir.join("state.db");
     {
@@ -177,9 +177,9 @@ fn pre_295_binary_rejection_is_structural() {
 #[test]
 fn v8_is_exactly_the_review_schema() {
     // "v8 == implemented schema": a fresh current store contains
-    // exactly the pre-#295 table set PLUS the review-era tables (and
-    // no other additions). #306 (v9) only adds COLUMNS to
-    // review_queue_entries; #435 (v10) adds `review_ci_rejections`.
+    // exactly the earlier table set PLUS the review-era tables (and
+    // no other additions). (v9) only adds COLUMNS to
+    // review_queue_entries; (v10) adds `review_ci_rejections`.
     let dir = temp_dir("v8-exact");
     let db_path = dir.join("state.db");
     let conn = open(&db_path).expect("open fresh review-schema store");
@@ -206,7 +206,7 @@ fn v8_is_exactly_the_review_schema() {
         "circuit_state",
         "leases",
         "oci_runs",
-        // The v8 additions (#295) plus v10 CI-rejection set (#435).
+        // The v8 additions plus v10 CI-rejection set.
         "review_queue_entries",
         "review_state",
         "review_history",
@@ -233,7 +233,7 @@ fn registry_last_step_reaches_current_and_review_activation_exists() {
             .any(|&(from, to, label)| from == 7 && to == 8 && label == "review-era structures"),
         "the v7→v8 review-era step (#295) must exist in the registry"
     );
-    // The chain's last step reaches SCHEMA_VERSION (#435: 9→10).
+    // The chain's last step reaches SCHEMA_VERSION (9→10).
     let (last_from, last_to, last_label) = *chain.last().unwrap();
     assert_eq!(last_from, 9);
     assert_eq!(last_to, 10);

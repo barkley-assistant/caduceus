@@ -16,7 +16,7 @@
 //! listener is `Send + 'static` so the orchestrator can spawn
 //! it as a side task alongside the tick.
 //!
-//! # Startup mask discipline (issue #270)
+//! # Startup mask discipline
 //!
 //! A SIGINT/SIGTERM delivered between process start and handler
 //! installation hits the default disposition and kills the daemon
@@ -83,8 +83,8 @@ impl Drop for WakeWorkersGuard {
 /// the tokio runtime is built so every worker thread the runtime
 /// spawns inherits the blocked mask; a signal delivered before the
 /// handlers are installed then pends at the process level instead of
-/// hitting the default disposition and killing the daemon (issue
-/// #270). Idempotent — repeated calls are no-ops. The caller restores
+/// hitting the default disposition and killing the daemon.
+/// Idempotent — repeated calls are no-ops. The caller restores
 /// the mask after registration via [`unblock_idle_signals`] (orchestrator
 /// thread) / [`unblock_worker_after_handlers_installed`] (worker
 /// threads).

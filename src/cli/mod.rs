@@ -32,7 +32,7 @@ static GIT_AUTHOR_WARNED: AtomicBool = AtomicBool::new(false);
 /// and status schemas version independently.
 const QUEUE_SCHEMA_VERSION: &str = "queue/1.0";
 
-/// Caduceus v2.0.0: one-shot tick daemon — OCI auto-review plus labeled
+/// Caduceus v2.1.0: one-shot tick daemon — OCI auto-review plus labeled
 /// ticket implementation. (Investigation finalization was removed in
 /// v2.0.0; see docs/release-notes.md.)
 #[derive(Debug, Parser)]
@@ -51,7 +51,7 @@ pub struct Cli {
 /// Canonical subcommands.
 ///
 /// A `None` value means the user invoked `caduceus` with no arguments; the
-/// entry point prints help and exits 0 (issue #415).
+/// entry point prints help and exits 0.
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Run a single tick.
@@ -195,7 +195,7 @@ pub enum QueueAction {
 ///
 /// A bare `caduceus` invocation (no subcommand) prints the clap help to
 /// stdout and exits 0 — the same convention as the wrapper's
-/// bare-invocation path (#411). No config is resolved, no logging is
+/// bare-invocation path. No config is resolved, no logging is
 /// initialised, and no state is written, so a bare invocation can never
 /// run a tick. `--version` / `--help` are dispatched by clap itself and
 /// never reach the `None` arm.
@@ -259,7 +259,7 @@ pub fn run() -> CaduceusResult<()> {
             // warning below, which is currently dropped because no
             // subscriber is installed on this path — lands in
             // `<state_dir>/processor.log`. Mirrors the documented order
-            // of the cron entry point `tick::run` (issue #386).
+            // of the cron entry point `tick::run`.
             let _log_guard = caduceus::logging::init(&cfg.log_path)?;
             let (host_name, host_email) = caduceus::finalize::commit::host_git_identity();
             let name_from_tier3 = cfg.git_author_name.is_none() && host_name.is_none();
@@ -543,7 +543,7 @@ async fn run_canary(
 }
 
 /// `caduceus worktree-gc [--older-than-days N] [--dry-run]` —
-/// the v0.1 maintenance entry point that sweeps stale
+/// the early-release maintenance entry point that sweeps stale
 /// worktrees across every repository in
 /// `config.watched_repos`.
 ///
@@ -601,7 +601,7 @@ fn run_worktree_gc(older_than_days: u64, dry_run: bool) -> CaduceusResult<()> {
     Ok(())
 }
 
-/// `caduceus queue reset <owner/repo#number>` — the only v0.1
+/// `caduceus queue reset <owner/repo#number>` — the early-release
 /// recovery operation for a `Failed` or `Skipped` entry.
 ///
 /// The CLI acquires `DaemonLock` and the `state.lock` (so it
@@ -1012,13 +1012,33 @@ fn run_migrate_state_to_sqlite(dry_run: bool) -> CaduceusResult<()> {
         cfg_path.as_deref(),
     )?;
     match &report.outcome {
-        caduceus::migrate_to_sqlite::SqliteMigrationOutcome::Migrated { entries } => {
+        caduceus::migrate_to_sqlite::SqliteMigrationOutcome::Migrated {
+            entries,
+            review,
+            skipped_review_tables,
+        } => {
             println!(
-                "caduceus migrate-state: migrated {entries} entries to SQLite (backend: sqlite)"
+                "caduceus migrate-state: migrated {entries} issue entries and review rows \
+                 (queue={}, state={}, history={}, ci_rejections={}) to SQLite (backend: sqlite)",
+                review.queue, review.state, review.history, review.ci_rejections
             );
+            if !skipped_review_tables.is_empty() {
+                println!(
+                    "caduceus migrate-state: skipped non-empty review tables: {}",
+                    skipped_review_tables.join(", ")
+                );
+            }
         }
-        caduceus::migrate_to_sqlite::SqliteMigrationOutcome::DryRun { would_migrate } => {
-            println!("caduceus migrate-state: dry-run; would migrate {would_migrate} entries (backend would be: sqlite)");
+        caduceus::migrate_to_sqlite::SqliteMigrationOutcome::DryRun {
+            would_migrate,
+            review,
+        } => {
+            println!(
+                "caduceus migrate-state: dry-run; would migrate {would_migrate} issue entries \
+                 and review rows (queue={}, state={}, history={}, ci_rejections={}) \
+                 (backend would be: sqlite)",
+                review.queue, review.state, review.history, review.ci_rejections
+            );
         }
         caduceus::migrate_to_sqlite::SqliteMigrationOutcome::AlreadyCurrent => {
             println!("caduceus migrate-state: already current; backend: json");

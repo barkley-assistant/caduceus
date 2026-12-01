@@ -152,7 +152,7 @@ pub async fn probe_runtime_facts_with_daemon_id(
 
     // 6. Assemble the extended facts.
     let target = spec.target.display();
-    // Target-aware review-worktree root (#303, DAR §6.3): PR-review
+    // Target-aware review-worktree root: PR-review
     // runs admit their worktree only under the canonical review root
     // (`<repo_storage_root>/worktrees/review`, single source of truth
     // shared with `repo::review_worktree`); issue runs keep the

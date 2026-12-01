@@ -1,11 +1,11 @@
-//! In-tick PR discovery + admission tests (issue #312, plan Tasks 1/4/5/6/7).
+//! In-tick PR discovery + admission tests (plan Tasks 1/4/5/6/7).
 //!
-//! Coverage per DAR §15 and the issue's required-tests list:
+//! Coverage per and the issue's required-tests list:
 //!
 //! - Event-constant catalog pin + structured emission capture
 //!   (`serial_test::serial`: `tracing_core` caches callsite interest
-//!   process-wide, the #167 finding).
-//! - The pure eligibility classifier's §5.1 truth table: open,
+//!   process-wide, the finding).
+//! - The pure eligibility classifier's truth table: open,
 //!   draft (default + opted-in), closed, merged, fork, nullable
 //!   head repo, already-active / already-reviewed dedup,
 //!   stale-SHA observation, malformed rows, and the
@@ -271,7 +271,7 @@ struct MirrorFixture {
 /// fetchable (a branch tip), but has NO common ancestor with
 /// `main`, so `git merge-base main..orphan` fails — discovery
 /// surfaces that as `CaduceusError::Git` (the per-target git-error
-/// shape the D9 isolation tests need, distinct from
+/// shape the isolation tests need, distinct from
 /// `HeadShaUnavailable`).
 fn add_orphan_commit(path: &Path) -> String {
     let run = |cmd: &mut Command| {
@@ -510,9 +510,7 @@ fn stale_sha_event_emits_structured_line() {
     assert!(body.contains("\"observed_sha\":\"next\""), "got: {body}");
 }
 
-// ---------------------------------------------------------------------------
-// Task 4 — pure eligibility classifier (DAR §5.1 truth table)
-// ---------------------------------------------------------------------------
+// Task 4 — pure eligibility classifier (truth table)
 
 use caduceus::daemon::tick::review_discovery::RowAction;
 
@@ -652,7 +650,7 @@ fn missing_head_is_malformed() {
 
 #[test]
 fn eligibility_order_draft_beats_fork() {
-    // D5 ordering pin: the draft gate fires before the fork gate, so
+    // ordering pin: the draft gate fires before the fork gate, so
     // a draft fork row carries the draft skip, not the fork skip.
     let row = decode(with_draft(
         pr_row(Some("someone/else"), Some("owner/r")),
@@ -801,7 +799,7 @@ async fn unavailable_head_sha_is_skipped_not_admitted() {
     .await;
 
     match result {
-        // D8 contract: unavailable SHA surfaces as HeadShaUnavailable
+        // contract: unavailable SHA surfaces as HeadShaUnavailable
         // (discovery routes it to a log-and-skip; never enqueues).
         Err(CaduceusError::HeadShaUnavailable { sha }) => {
             assert_eq!(sha, ghost);
@@ -944,7 +942,7 @@ async fn git_admission_failure_continues_to_later_repos() {
     // commit (second root): fetch succeeds, but merge-base has no
     // common ancestor and fails as `CaduceusError::Git` — the
     // per-target git-error shape (NOT `HeadShaUnavailable`). Repo B
-    // lists one new open PR and must still admit (D9 per-target
+    // lists one new open PR and must still admit (per-target
     // isolation; the old code aborted the whole step here).
     let orphan = add_orphan_commit(&h.remote_dir);
     Mock::given(method("GET"))

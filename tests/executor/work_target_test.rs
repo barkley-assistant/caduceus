@@ -1,5 +1,4 @@
-//! Unit tests for the target-neutral `WorkTarget` boundary type
-//! (DAR §6.1, issue #346).
+//! Unit tests for the target-neutral `WorkTarget` boundary type.
 //!
 //! The issue path is a lossless rename of the historical flat
 //! `ExecutorSpec` fields; the PR path carries a `ReviewTarget` and
@@ -41,7 +40,7 @@ fn sample_issue_target() -> IssueWorkTarget {
 #[test]
 fn issue_target_display_is_issue_key_display() {
     let target = WorkTarget::Issue(sample_issue_target());
-    // Unchanged from the pre-#346 display (`IssueKey::display_key`).
+    // Unchanged from the earlier display (`IssueKey::display_key`).
     assert_eq!(target.display(), "owner/repo#7");
 }
 

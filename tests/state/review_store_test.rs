@@ -1,4 +1,4 @@
-//! Review store tests (issue #295): round-trips, dedup, append-only
+//! Review store tests: round-trips, dedup, append-only
 //! history, generation monotonicity, claim lifecycle, and durability
 //! under both backends.
 //!
@@ -284,7 +284,7 @@ fn review_history_rejects_non_json_result_blob() {
 fn review_history_accepts_older_schema_version_blob_as_opaque() {
     // An old-version blob (schema_version 0 — not the current 1) is
     // accepted as an opaque, read-only row: old versions are never
-    // back-migrated (DAR §4.3).
+    // back-migrated.
     let mut row = history_row("run-old", SHA_A, 1);
     row.result_json = r#"{"schema_version":0,"status":"success","review":null}"#.to_string();
     let file = ReviewHistoryFile {
@@ -297,7 +297,7 @@ fn review_history_accepts_older_schema_version_blob_as_opaque() {
 
 #[test]
 fn review_history_rejects_semantically_invalid_current_blob() {
-    // A current-version blob that fails the #305 rules (FAIL with
+    // A current-version blob that fails the rules (FAIL with
     // zero blocking findings) must fail the history load — the store
     // composes the same domain validator as the ingress.
     let mut row = history_row("run-bad-verdict", SHA_A, 1);
@@ -379,7 +379,7 @@ fn json_enqueue_same_target_twice_is_already_present() {
 
 #[test]
 fn explicit_reason_bypasses_active_entry_dedup_and_bumps_generation() {
-    // AC1/AC3 (issue #335): a trusted-author explicit request enqueues
+    // AC1/AC3: a trusted-author explicit request enqueues
     // a NEW run for the SAME SHA even when an active entry exists —
     // the entry is REPLACED in place (same key, bumped generation),
     // never duplicated.
@@ -420,7 +420,7 @@ fn explicit_reason_bypasses_active_entry_dedup_and_bumps_generation() {
 
 #[test]
 fn explicit_reason_refuses_in_progress_entry() {
-    // Review feedback (#335), MUST FIX 2: an explicit re-enqueue while
+    // Review feedback, MUST FIX 2: an explicit re-enqueue while
     // a review is InProgress must NOT replace the entry — replacing it
     // orphans the running claim (terminal mismatch + a never-unlinked
     // digest-keyed claim file) and permanently wedges the re-review
@@ -479,7 +479,7 @@ fn explicit_reason_refuses_in_progress_entry() {
 
 #[test]
 fn auto_discovery_reason_returns_already_present_for_active_entry() {
-    // AC2 (issue #335): the auto-discovery reason never bypasses the
+    // AC2: the auto-discovery reason never bypasses the
     // active-entry dedup — polling can NEVER trigger same-SHA
     // re-review.
     let dir = tempdir("rv-auto-dup");
@@ -509,7 +509,7 @@ fn auto_discovery_reason_returns_already_present_for_active_entry() {
 fn explicit_reason_resets_publication_state() {
     // An explicit re-enqueue re-arms publication: a `Published` state
     // row from generation N must not block generation N+1's
-    // publication (DAR §9.4).
+    // publication.
     let dir = tempdir("rv-explicit-pub");
     let store = ReviewStore::open(&dir).unwrap();
     store.enqueue_review(&sample_target()).unwrap();
@@ -690,7 +690,7 @@ fn needs_attention_blocked_fields_round_trip_both_backends() {
 #[test]
 fn v1_review_queue_json_without_blocked_fields_still_parses() {
     // The JSON envelope stays v1: an entry serialized WITHOUT the
-    // blocked fields (a #295-era file) must still parse — the fields
+    // blocked fields (a legacy file) must still parse — the fields
     // are #[serde(default)] additive (issue-queue precedent).
     let target = sample_target();
     let entry_json = serde_json::json!({

@@ -1,10 +1,10 @@
-//! Sectioned review worker prompt builder (issue #303, DAR §7, §7.1).
+//! Sectioned review worker prompt builder.
 //!
 //! The review prompt is the PR-review counterpart of the issue-path
 //! worker prompt (`src/worker/prompt.rs`): the daemon renders
 //! `<worktree>/worker-prompt.md` and the bridge reads it generically,
 //! but the section layout, trust labels, and budget semantics are
-//! review-specific (DAR §7):
+//! review-specific:
 //!
 //! 1. Daemon instructions & review policy (trusted)
 //! 2. Output schema — rendered from [`REVIEW_SCHEMA_VERSION`] and the
@@ -21,24 +21,24 @@
 //! schema, the mutation policy, GitHub access, sandbox rules, or
 //! verdict semantics.
 //!
-//! Diff semantics (DAR §2.2): the review scope is always
+//! Diff semantics: the review scope is always
 //! `git diff <merge_base> <head_sha>` — merge-base (three-dot)
-//! semantics. This module never runs git (#339 computes the diff from
+//! semantics. This module never runs git (computes the diff from
 //! the persisted merge_base) and never formats a `..`/`...` range
 //! string: the provenance line is generated only from
 //! `format!("git diff {merge_base} {head_sha}")`.
 //!
-//! Large-PR budgets (DAR §7.1): per-section byte budgets are measured
+//! Large-PR budgets: per-section byte budgets are measured
 //! on the fence-escaped text that actually lands in the prompt. The
 //! diff is never truncated — if the escaped diff alone exceeds its
 //! budget the builder returns [`ReviewPromptOutcome::Oversized`] and
-//! the caller (#339) routes to the skip event
-//! ([`OVERSIZED_PR_EVENT`], DAR §13) instead of the normal
+//! the caller routes to the skip event
+//! ([`OVERSIZED_PR_EVENT`]) instead of the normal
 //! infra/retry path. "Never consumes normal worker retry budget" is
 //! enforced at that call site; this module makes the skip outcome
 //! un-mistakable for a worker failure and owns the event.
 //!
-//! Determinism (DAR §7.1): the builder is pure — no I/O, no env, no
+//! Determinism: the builder is pure — no I/O, no env, no
 //! clock — over a field-addressable input struct, so identical input
 //! always yields a byte-identical prompt (or the identical
 //! `Oversized` outcome). Truncation is head-first for metadata and
@@ -46,8 +46,8 @@
 //! notices render after the closing fence as daemon-authored lines.
 //!
 //! Zero production callers ship with this issue: the claim-side
-//! review dispatch that calls [`build_review_prompt`] is #339. The
-//! adversarial corpus (#324) drives strings into the untrusted fields
+//! review dispatch that calls [`build_review_prompt`]. The
+//! adversarial corpus drives strings into the untrusted fields
 //! of [`ReviewPromptInput`] and asserts the invariants tested in
 //! `tests/worker/review_prompt_test.rs`.
 
@@ -62,9 +62,7 @@ use crate::review::{
 };
 use crate::worker::prompt::{sanitise_fences, MAX_PROMPT_BYTES};
 
-// ---------------------------------------------------------------------------
-// Budgets (DAR §7.1) — all measured on fence-escaped text
-// ---------------------------------------------------------------------------
+// Budgets — all measured on fence-escaped text
 
 /// Total prompt budget — the existing hard maximum (`MAX_PROMPT_BYTES`,
 /// 2 MiB). Backstop only: the per-section budgets sum well below it
@@ -74,7 +72,7 @@ pub const REVIEW_MAX_PROMPT_BYTES: usize = MAX_PROMPT_BYTES;
 
 /// Diff budget (fence-escaped bytes). The diff is the review's primary
 /// evidence and is NEVER truncated or sampled — if the escaped diff
-/// alone exceeds this, the run is skipped (DAR §7.1).
+/// alone exceeds this, the run is skipped.
 pub const MAX_REVIEW_DIFF_BYTES: usize = 1024 * 1024;
 
 /// PR metadata budget — applies to the escaped PR body (fence-escaped
@@ -88,20 +86,18 @@ pub const MAX_REVIEW_REPO_CONTEXT_BYTES: usize = 256 * 1024;
 /// PR-discussion budget (sampled comment window, fence-escaped bytes).
 pub const MAX_REVIEW_DISCUSSION_BYTES: usize = 64 * 1024;
 
-// ---------------------------------------------------------------------------
-// Oversized-PR skip event (DAR §7.1, §8.1, §13)
-// ---------------------------------------------------------------------------
+// Oversized-PR skip event
 
-/// DAR §13 event name for the oversized-PR skip (DAR §7.1, §8.1).
+/// Event name for the oversized-PR skip.
 pub const OVERSIZED_PR_EVENT: &str = "review_skipped_oversized_pr";
 
-/// Emit the DAR §13 oversized-PR skip event. Fields mirror the
+/// Emit the oversized-PR skip event. Fields mirror the
 /// fork-gate event convention (`src/github/fork_gate.rs`):
 /// `tracing::info!`, `target: "caduceus"`.
 ///
-/// The caller (#339) routes the `Oversized` outcome to this skip —
+/// The caller routes the `Oversized` outcome to this skip —
 /// NEVER `handle_infra_or_retry` — so the oversized path never
-/// consumes the normal worker retry budget (DAR §7.1).
+/// consumes the normal worker retry budget.
 pub fn emit_oversized_pr_skip(
     repo: &str,
     pr_number: u64,
@@ -130,18 +126,18 @@ pub fn emit_oversized_pr_skip(
 /// section rendering.
 #[derive(Clone, Debug)]
 pub struct ReviewPromptInput<'a> {
-    /// Frozen review identity + diff context (DAR §2.1). Daemon-owned,
+    /// Frozen review identity + diff context. Daemon-owned,
     /// trusted (identity fields are daemon-validated SHAs/refs).
     pub target: &'a ReviewTarget,
     /// Fetched PR wire row — title/body/author/draft are UNTRUSTED.
     pub pr: &'a PullRequestDetail,
     /// `git diff <merge_base> <head_sha>` output, computed by the
-    /// caller (#339) from the persisted merge_base. UNTRUSTED. Never
-    /// truncated; over-budget → skip (DAR §7.1).
+    /// caller from the persisted merge_base. UNTRUSTED. Never
+    /// truncated; over-budget → skip.
     pub diff: &'a str,
-    /// Assembled per-file repository excerpts (#339). UNTRUSTED.
+    /// Assembled per-file repository excerpts. UNTRUSTED.
     pub repo_context: &'a str,
-    /// Assembled PR discussion window (#339), oldest→newest. UNTRUSTED.
+    /// Assembled PR discussion window, oldest→newest. UNTRUSTED.
     /// Over budget, the MOST RECENT bytes are kept (tail-sampled).
     pub discussion: &'a str,
     /// Operator-supplied instruction (config `worker_instruction`),
@@ -150,7 +146,7 @@ pub struct ReviewPromptInput<'a> {
     pub worker_instruction: &'a str,
 }
 
-/// Outcome of building a review prompt (DAR §7.1).
+/// Outcome of building a review prompt.
 ///
 /// The skip decision lives INSIDE the pure builder because it is a
 /// pure function of the diff budget; splitting it between builder and
@@ -160,12 +156,12 @@ pub enum ReviewPromptOutcome {
     /// A bounded review prompt — the run proceeds.
     Bounded { prompt: String },
     /// The escaped diff alone exceeds its budget — deterministically
-    /// unreviewable; the caller (#339) routes to the skip event
+    /// unreviewable; the caller routes to the skip event
     /// ([`OVERSIZED_PR_EVENT`]), NEVER the normal retry path.
     Oversized { diff_bytes: usize, budget: usize },
 }
 
-/// Build the sectioned review worker prompt (DAR §7, §7.1).
+/// Build the sectioned review worker prompt.
 ///
 /// Pure: no I/O, no env, no clock. Returns
 /// [`ReviewPromptOutcome::Oversized`] when the escaped diff alone
@@ -487,7 +483,7 @@ fn push_diff(out: &mut String, target: &ReviewTarget, escaped_diff: &str) {
     let _ = writeln!(out, "## 4. Review diff over merge base (untrusted)\n");
     // Daemon-authored provenance line — merge-base (three-dot)
     // semantics. Generated ONLY from the two frozen SHAs, so no `..`
-    // token can ever appear (DAR §2.2).
+    // token can ever appear.
     let _ = writeln!(
         out,
         "Review scope: git diff {} {} (merge-base semantics)",

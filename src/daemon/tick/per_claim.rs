@@ -45,7 +45,7 @@ pub(crate) async fn run_claim(
     //     `PrCreated` with a PR number means the PR already exists
     //     durably: transition directly to `AwaitingReview` (the
     //     merge poller owns the `Done` transition) without
-    //     re-dispatching the worker. This is the issue #118
+    //     re-dispatching the worker. This is the
     //     recovery path — a prior run that created a PR but left
     //     the entry `Queued` (e.g. after a retry verdict nulling
     //     `last_run_id`) must not re-dispatch.
@@ -115,12 +115,12 @@ pub(crate) async fn run_claim(
     }
 
     // 7b. Verify the trigger label.
-    // Investigation was removed in N+1 (issue #331); every admitted
+    // Investigation was removed in v2.0.0; every admitted
     // entry is a code ticket, so the trigger check is unconditional.
     if claimed.entry.ticket_type != TicketType::Code {
         let _ = guard
             .finish_skip(&format!(
-                "non-code ticket on {} (investigation was removed in N+1)",
+                "non-code ticket on {} (investigation was removed in v2.0.0 (#331))",
                 claimed.entry.key.display_key()
             ))
             .await;
@@ -143,8 +143,7 @@ pub(crate) async fn run_claim(
     };
 
     // 9. Verify the trigger label against the fetched labels.
-    // Only the code label exists in N+1 (investigation removed,
-    // issue #331).
+    // Only the code label exists in v2.0.0 (investigation removed).
     let label_ok = issue.labels.iter().any(|l| l == &cfg.ticket_label_code);
     if !label_ok {
         let _ = guard.finish_skip("label removed before work").await;
@@ -258,8 +257,8 @@ pub(crate) async fn run_claim(
     // 14. Read the worker result from the worktree; a missing or
     //     unparseable result is a worker-attributable failure through
     //     the retry budget. A valid `worker-result.json` is the
-    //     success signal even if the bridge exited nonzero (issue
-    //     #118); a result whose own `status` is `failure` is still a
+    //     success signal even if the bridge exited nonzero;
+    //     a result whose own `status` is `failure` is still a
     //     worker-attributable failure.
     let worker_result =
         match crate::worker::parse_result_file(&host_result_path, &claimed.entry.key) {
@@ -331,7 +330,7 @@ pub(crate) async fn run_claim(
     }
 
     // Code finalization: commit, push, PR, comment, await review.
-    // (Investigation finalization was removed in N+1, issue #331;
+    // (Investigation finalization was removed in v2.0.0,;
     // non-code tickets never reach this point — the earlier guard
     // skips them.)
     if let Err(err) = run_code_finalize(

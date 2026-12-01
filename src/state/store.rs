@@ -63,7 +63,7 @@ use crate::infra::error::{store_version_guidance, CaduceusError, CaduceusResult}
 ///
 /// ## v8
 ///
-/// - The review-era structures activate atomically with #295: three
+/// - The review-era structures activate atomically with: three
 ///   new tables created via `SCHEMA_SQL` — `review_queue_entries`
 ///   (sibling review queue keyed by the canonical `ReviewTarget`
 ///   queue key), `review_state` (per-`(repo, pr)` current pointer
@@ -81,7 +81,7 @@ use crate::infra::error::{store_version_guidance, CaduceusError, CaduceusResult}
 /// ## v9
 ///
 /// - `review_queue_entries` gains `blocked_source` and
-///   `blocked_recovery_hint` (#306): Terminal-block metadata for
+///   `blocked_recovery_hint`: Terminal-block metadata for
 ///   mutation violations, mirroring the issue queue's v5→v6 shape.
 ///   The v8→v9 step is CONDITIONAL: a v7 store reaches the step
 ///   before `apply_schema` has created the review tables (the chain
@@ -93,7 +93,7 @@ use crate::infra::error::{store_version_guidance, CaduceusError, CaduceusResult}
 ///
 /// ## v10
 ///
-/// - `review_ci_rejections` table (issue #435): durable set of
+/// - `review_ci_rejections` table: durable set of
 ///   `(owner, repo, pull_request, head_sha)` triples skipped by the
 ///   auto-review CI gate after a red combined status / check-run
 ///   rollup. The v9→v10 migration step is structural only
@@ -427,7 +427,7 @@ fn record_version_in_tx(tx: &Transaction, db_path: &Path) -> CaduceusResult<()> 
     Ok(())
 }
 
-/// One structural migration step in the SQLite chain (DAR §4.4).
+/// One structural migration step in the SQLite chain.
 ///
 /// The chain is declarative data: a step fires iff the store's current
 /// `schema_version` equals `from`, runs inside ONE transaction, and
@@ -451,7 +451,7 @@ pub(crate) struct Migration {
 ///
 /// The chain ends at the current [`SCHEMA_VERSION`]: v6 is the
 /// stale-reinitialise boundary ([`STALE_SCHEMA_VERSION`]) and the
-/// v7→v8 review-era step (#295) is structural only — the three
+/// v7→v8 review-era step is structural only — the three
 /// review tables are created by `apply_schema` via `SCHEMA_SQL`.
 const SQLITE_MIGRATIONS: &[Migration] = &[
     Migration {
@@ -564,7 +564,7 @@ pub fn assert_registry_wellformed() -> CaduceusResult<()> {
 }
 
 /// Expose the migration registry as `(from, to, label)` triples so
-/// tests (and #295/#327) can assert chain invariants and iterate the
+/// tests (and) can assert chain invariants and iterate the
 /// chain without reaching into the registry internals.
 pub fn sqlite_migration_chain() -> Vec<(i64, i64, &'static str)> {
     SQLITE_MIGRATIONS
@@ -672,7 +672,7 @@ fn m_v7_v8(tx: &Transaction) -> CaduceusResult<()> {
 }
 
 /// Migrate from schema v8 to v9 by adding `blocked_source` and
-/// `blocked_recovery_hint` to `review_queue_entries` (#306; the
+/// `blocked_recovery_hint` to `review_queue_entries` (the
 /// `m_v5_v6` precedent). CONDITIONAL: a v7 store reaches this step
 /// BEFORE `apply_schema` has created the review tables (`open()` runs
 /// the chain first and calls `apply_schema` afterwards), so the table

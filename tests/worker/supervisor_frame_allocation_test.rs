@@ -1,11 +1,10 @@
-//! Regression tests for supervisor frame-parser defects 3 and 4
-//! of #94 (#127, #128).
+//! Regression tests for supervisor frame-parser defects 3 and 4.
 //!
-//! * #127 — the reader must validate the frame length against
+//! * — the reader must validate the frame length against
 //!   `MAX_FRAME_BYTES` *before* allocating the body buffer, so a
 //!   hostile 4-byte header claiming `len = 0xFFFFFFFF` cannot
 //!   trigger a multi-GB allocation.
-//! * #128 — the 4-byte header must be read with `read_exact` (via
+//! * — the 4-byte header must be read with `read_exact` (via
 //!   a peek-then-fill pattern) so a partial 1/2/3-byte header is
 //!   rejected as `UnexpectedEof` instead of being parsed as a
 //!   length prefix.

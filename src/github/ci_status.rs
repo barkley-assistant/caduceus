@@ -1,5 +1,5 @@
 //! Combined commit status + check-run rollup for Auto Review's CI
-//! gate (issue #435).
+//! gate.
 //!
 //! The combined-status endpoint is legacy statuses only; GitHub
 //! Actions reports check runs. The gate therefore reads both against
@@ -126,7 +126,7 @@ pub fn rollup(combined: &CombinedStatus, checks: &CheckRunsPage) -> CiRollup {
 }
 
 /// Single check-run classifier shared by the pure rollup and the
-/// fetch-layer unrecognized gate (issue #435 review).
+/// fetch-layer unrecognized gate (review).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum CheckVerdict {
     Failure,

@@ -1,6 +1,6 @@
-//! ReviewResult validation tests (issue #305, DAR §8, §10.3, §15).
+//! ReviewResult validation tests.
 //!
-//! Acceptance coverage (AC numbers are #305's, verbatim):
+//! Acceptance coverage (AC numbers are, verbatim):
 //!
 //! - AC1 — PASS + zero blocking accepted.
 //! - AC2 — FAIL + blocking findings accepted.
@@ -12,9 +12,9 @@
 //!   this file pins the single-finding comment-budget invariant
 //!   and the malformed-field matrix).
 //!
-//! Plus the status↔review presence rule (DAR §3 "present iff
+//! Plus the status↔review presence rule ("present iff
 //! status == Success") and, in the ingress section, Worker
-//! classification of every rejection (DAR §8).
+//! classification of every rejection.
 
 use caduceus::review::{
     parse_review_result, validate_review_result, ExecutionStatus, Finding, Review, ReviewResult,
@@ -139,9 +139,7 @@ fn ac5_unknown_schema_version_rejected() {
     }
 }
 
-// -----------------------------------------------------------------------
-// Presence rule (DAR §3: review present iff status == Success)
-// -----------------------------------------------------------------------
+// Presence rule (review present iff status == Success)
 
 #[test]
 fn success_without_review_rejected() {
@@ -164,7 +162,7 @@ fn failure_with_review_rejected() {
 #[test]
 fn failure_without_review_accepted() {
     // A non-executing run is a VALID document; retry is the tick's
-    // decision (#312), never the validator's.
+    // decision, never the validator's.
     let result = ReviewResult {
         schema_version: REVIEW_SCHEMA_VERSION,
         status: ExecutionStatus::Failure,
@@ -251,13 +249,11 @@ fn malformed_control_char_path_rejected() {
     assert!(err.to_string().contains("control"), "got: {err}");
 }
 
-// -----------------------------------------------------------------------
-// AC6 — caps: the DAR §10.3 invariant, made executable
-// -----------------------------------------------------------------------
+// AC6 — caps: the invariant, made executable
 
 #[test]
 fn single_finding_cannot_exceed_comment_budget_alone() {
-    // DAR §10.3 / §9.2: no single adversarial finding can exceed the
+    // No single adversarial finding can exceed the
     // 64 KiB (65,536-byte) sticky-comment budget by itself. The worst
     // fully-loaded finding is title + body + path + remediation.
     let worst = MAX_FINDING_TITLE_BYTES
@@ -267,10 +263,8 @@ fn single_finding_cannot_exceed_comment_budget_alone() {
     assert!(worst < 64 * 1024, "DAR §10.3 invariant broken: {worst}");
 }
 
-// -----------------------------------------------------------------------
 // File ingress (worker_contract::parse_review_result_file) + Worker
-// classification of every rejection (DAR §8)
-// -----------------------------------------------------------------------
+// classification of every rejection
 
 use caduceus::orchestration::{classify_error, FailureClass};
 use caduceus::CaduceusError;

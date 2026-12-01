@@ -546,7 +546,7 @@ fn sanitized_env_redacts_values_in_debug_output() {
     assert!(!dbg.contains("ghp_should_never_appear"));
 }
 
-// PR-path env contract (DAR §6.1): CADUCEUS_WORK_TARGET=pr + the four
+// PR-path env contract: CADUCEUS_WORK_TARGET=pr + the four
 // CADUCEUS_PR_* variables; no synthetic IssueKey, no branch name.
 
 fn sample_pr_target() -> caduceus::executor::WorkTarget {

@@ -1,4 +1,4 @@
-//! handles crash recovery at every FINAL-001 stage.
+//! handles crash recovery at every stage.
 //!
 //! 22 tests: 7 stages × 3 crash points + 1 empty-run test.
 //!
@@ -35,7 +35,7 @@ fn persist_slice(conn: &rusqlite::Connection, run_id: &str, stages: &[Finalizati
     }
 }
 
-/// The seven FINAL-001 stages in canonical order.
+/// The seven stages in canonical order.
 const ALL_STAGES: &[FinalizationStage] = &[
     FinalizationStage::ResultValidated,
     FinalizationStage::Committed,
@@ -551,7 +551,7 @@ fn crash_after_effect_done() {
     let conn = caduceus::state::store::open(&path).expect("open db");
     let run_id = "crash-after-dn";
 
-    // Persist all seven FINAL-001 stages.
+    // Persist all seven stages.
     persist_slice(&conn, run_id, ALL_STAGES);
 
     let last = last_checkpoint_for_run(&conn, run_id)

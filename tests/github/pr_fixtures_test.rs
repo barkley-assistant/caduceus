@@ -1,10 +1,10 @@
-//! PR fixture validation tests (issue #327, plan T1 verification).
+//! PR fixture validation tests (plan T1 verification).
 //!
 //! The committed JSON bodies under `tests/fixtures/pr/` are the shared
-//! GitHub PR corpus for the discovery tests and #322 E2E. This binary
+//! GitHub PR corpus for the discovery tests and E2E. This binary
 //! pins their contract: each single-row fixture parses into the typed
-//! `PullRequestDetail` (and carries the discriminating field its DAR
-//! §5.1 row exists for), the paginated pair parses as list pages, and
+//! `PullRequestDetail` (and carries the discriminating field its
+//! row exists for), the paginated pair parses as list pages, and
 //! the malformed corpus is rejected as a parse error.
 
 use caduceus::config::Config;
@@ -216,7 +216,7 @@ async fn paginated_corpus_mounts_through_mount_paged() {
 }
 
 /// The rate-limited body mounted with a 429 status surfaces the typed
-/// rate-limit error (DAR §5.1 row).
+/// rate-limit error (row).
 #[tokio::test]
 async fn rate_limited_corpus_surfaces_typed_error() {
     let gh = fixtures::MockGitHub::start().await;

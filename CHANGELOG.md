@@ -6,6 +6,42 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-01
+
+### Fixed
+
+- **Doctor OCI identity probe is hermetic.** Doctor suites stub
+  `_probe_oci_engine` and `_binary_on_path` so installed-but-unreachable
+  Docker/Podman engines no longer flip exit code 2 on unrelated checks.
+- **Bridge signal-forward test uses a unique pidfile** under `tmp_path`
+  instead of a shared `/tmp` path that left stale readiness state.
+- **Release canary surfaces cargo build failures** (exit code and stderr)
+  instead of a misleading missing-binary assertion after a failed build.
+- **`uv sync` installs the test group by default** so pytest matches the
+  documented bootstrap without `--group test`.
+- **Operator-visible investigation-removal strings** now say `v2.0.0
+  (#331)` instead of `N+1`, matching the release notes.
+
+### Added
+
+- **`migrate-state --to-sqlite` imports Auto Review sidecars.** The four
+  JSON review files (`review_queue`, `review_state`, `review_history`,
+  `review_ci_rejections`) load into empty SQLite tables with CLI row
+  counts. Non-empty review tables are skipped so leftover JSON cannot
+  overwrite newer SQLite rows. Docs cover the switch and rollback.
+
+### Changed
+
+- **AGENTS.md rewritten** as a minimal contributor guide: `scripts/` is
+  allowed, the autonomous-merge clause is gone, the gate uses nextest,
+  and local-build rules document `TMPDIR` plus `--target-dir <repo>/target
+  -j 6`.
+- **Hygiene:** removed tracked `libcfg_test.rmeta`, dead helpers, status
+  phase-count duplication, and merged duplicated 2.0.0 CHANGELOG
+  Security/Added headings.
+- **Comment vocabulary purge:** DAR / Phase / N+1 / plan-code / issue
+  citations removed from `src/` and `tests/` comments (fixtures untouched).
+
 ## [2.0.0] - 2026-11-29
 
 First published GitHub release. Version 1.0.0 was finalized in-tree on
@@ -47,6 +83,14 @@ artifact operators can download.
   `rustls-tls` feature; Caduceus APIs unchanged.
 - **rustls 0.23.45** (earlier in this cycle) addressed the TLS 1.3
   record-alignment advisory for the 0.23.13–0.23.44 range.
+- **Fork trust posture documented.** Fork review executes
+  attacker-controlled content (fork head SHA, diff, repo metadata);
+  the containment, credential-path analysis, and the operator opt-in
+  contract (including the private-fork case) are documented in
+  `docs/security/fork-trust-posture.md`, with DAR §11.2 updated and a
+  new §11.4 pointer. Corpus fixtures `15-17` certify the fork
+  injection vectors through the existing adversarial-escape harness.
+  Closes #337.
 
 ### Added
 
@@ -88,60 +132,6 @@ artifact operators can download.
   standalone installs; `hermes caduceus setup` = binary build + bridge
   seeding), and the README standalone-install section says the same.
   Closes #417.
-
-### Security
-
-- **Fork trust posture documented.** Fork review executes
-  attacker-controlled content (fork head SHA, diff, repo metadata);
-  the containment, credential-path analysis, and the operator opt-in
-  contract (including the private-fork case) are documented in
-  `docs/security/fork-trust-posture.md`, with DAR §11.2 updated and a
-  new §11.4 pointer. Corpus fixtures `15-17` certify the fork
-  injection vectors through the existing adversarial-escape harness.
-  Closes #337.
-
-### Changed
-
-- **README reframed around the two core jobs; operator prose slashed.**
-  The README now leads with Caduceus's two flows — automated PR review
-  (sticky PASS/FAIL verdicts, `/caduceus review` re-review) and
-  handoff-ticket implementation (`autofix` label → worktree → harness
-  → PR) — instead of framing the project as "labeled issue → PR"
-  with review as an afterthought. The ~400 lines of OCI implementation
-  minutiae (env-file mechanics, identity matrix, watchdog internals,
-  reference-image walkthrough) and the duplicated replacement-install
-  manual were cut; the README now points at the wiki, migration guide,
-  and certification doc instead. The operator-facing auto-review guide
-  (`docs/auto-review.md`) lost its internal "DAR §" cross-references
-  and the stale "Phase 1 / Phase 2" framing, and now documents fork
-  review via `auto_review.fork_policy.allow_fork_prs` as the shipped
-  feature it is (previously described as having "no config knob").
-- **Bare `caduceus` help behaviour** (see Breaking above). Closes #415.
-- **Bare `hermes caduceus` shows help.** Invoking `hermes caduceus` with no
-  subcommand now prints the full help to stdout and exits 0 (git-style)
-  instead of failing with an argparse "the following arguments are required"
-  error on stderr. The usage line shows `COMMAND ...` instead of the cramped
-  `{...}` choice list, the subcommand help strings are tightened to consistent
-  imperative phrasing, and a three-example epilog is added. `--help`, every
-  subcommand, every flag, passthrough forwarding, and all non-zero exit codes
-  are unchanged. Closes #411.
-- **Readable `/caduceus-status` chat output.** The slash command now renders an
-  emoji verdict line (✅ healthy / ℹ️ working / ⚠️ failures / ❌ corrupt state),
-  tick times as local wall clock plus relative age instead of nanosecond ISO
-  strings, decoded tick outcomes (`idle304` → "Idle — GitHub 304, no changes",
-  unknown labels verbatim), a quiet `Queue empty` line or a compact table of
-  the non-zero operational phases, and omits the rate-limit line when it is
-  unknown. `caduceus status --json` and the wrapper CLI are untouched, and
-  `_redact`/`_truncate` plus the binary-missing and non-zero-exit diagnostics
-  are unchanged. A blank line terminates the queue table so GFM renders it as
-  phase rows only instead of absorbing the trailing count, `Next:` and
-  rate-limit lines. Closes #410.
-- **Configurable git author identity.** `git_author_name` and
-  `git_author_email` now resolve per field through explicit config, host git
-  config, and the `Caduceus Daemon <caduceus@daemon.local>` fallback. Closes
-  #210.
-
-### Added
 
 - **`hermes caduceus logs` surfaces the daemon log, run transcripts, and
   the doctor report.** A new wrapper subcommand reads the diagnostic files
@@ -346,7 +336,7 @@ artifact operators can download.
   (`last_reviewed_head_sha` + active-queue check), never a history
   uniqueness constraint. Known follow-up (owned by the Auto Review
   epic): `migrate-state --to-sqlite` does not carry the JSON review
-  sidecar files across a backend switch. Closes #295.
+  sidecar files across a backend switch (shipped in 2.1.0). Closes #295.
 - **Review claim-uniqueness and crash-recovery verification.** New
   integration tests prove the review pipeline's concurrency and
   crash-recovery guarantees: single claim per `ReviewTarget` under
@@ -356,6 +346,47 @@ artifact operators can download.
   terminal paths (mutation violation / head-SHA gone / PR gone /
   oversized diff) that survive restart without burning the worker
   retry budget. Closes #314.
+
+### Changed
+
+- **README reframed around the two core jobs; operator prose slashed.**
+  The README now leads with Caduceus's two flows — automated PR review
+  (sticky PASS/FAIL verdicts, `/caduceus review` re-review) and
+  handoff-ticket implementation (`autofix` label → worktree → harness
+  → PR) — instead of framing the project as "labeled issue → PR"
+  with review as an afterthought. The ~400 lines of OCI implementation
+  minutiae (env-file mechanics, identity matrix, watchdog internals,
+  reference-image walkthrough) and the duplicated replacement-install
+  manual were cut; the README now points at the wiki, migration guide,
+  and certification doc instead. The operator-facing auto-review guide
+  (`docs/auto-review.md`) lost its internal "DAR §" cross-references
+  and the stale "Phase 1 / Phase 2" framing, and now documents fork
+  review via `auto_review.fork_policy.allow_fork_prs` as the shipped
+  feature it is (previously described as having "no config knob").
+- **Bare `caduceus` help behaviour** (see Breaking above). Closes #415.
+- **Bare `hermes caduceus` shows help.** Invoking `hermes caduceus` with no
+  subcommand now prints the full help to stdout and exits 0 (git-style)
+  instead of failing with an argparse "the following arguments are required"
+  error on stderr. The usage line shows `COMMAND ...` instead of the cramped
+  `{...}` choice list, the subcommand help strings are tightened to consistent
+  imperative phrasing, and a three-example epilog is added. `--help`, every
+  subcommand, every flag, passthrough forwarding, and all non-zero exit codes
+  are unchanged. Closes #411.
+- **Readable `/caduceus-status` chat output.** The slash command now renders an
+  emoji verdict line (✅ healthy / ℹ️ working / ⚠️ failures / ❌ corrupt state),
+  tick times as local wall clock plus relative age instead of nanosecond ISO
+  strings, decoded tick outcomes (`idle304` → "Idle — GitHub 304, no changes",
+  unknown labels verbatim), a quiet `Queue empty` line or a compact table of
+  the non-zero operational phases, and omits the rate-limit line when it is
+  unknown. `caduceus status --json` and the wrapper CLI are untouched, and
+  `_redact`/`_truncate` plus the binary-missing and non-zero-exit diagnostics
+  are unchanged. A blank line terminates the queue table so GFM renders it as
+  phase rows only instead of absorbing the trailing count, `Next:` and
+  rate-limit lines. Closes #410.
+- **Configurable git author identity.** `git_author_name` and
+  `git_author_email` now resolve per field through explicit config, host git
+  config, and the `Caduceus Daemon <caduceus@daemon.local>` fallback. Closes
+  #210.
 
 ### Fixed
 
@@ -726,7 +757,8 @@ authentication, JSON state, dry runs, investigation tickets, and Hermes Agent.
 
 - Did not publish a security contact or disclosure policy.
 
-[Unreleased]: https://github.com/barkley-assistant/caduceus/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/barkley-assistant/caduceus/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/barkley-assistant/caduceus/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/barkley-assistant/caduceus/releases/tag/v2.0.0
 <!-- 1.0.0 was finalized in-tree on 2026-08-08 and never published as a Git tag. -->
 [1.0.0]: https://github.com/barkley-assistant/caduceus/blob/main/CHANGELOG.md#100---2026-08-08

@@ -1,4 +1,4 @@
-//! Review claim lifecycle (issue #295): the issue queue's
+//! Review claim lifecycle: the issue queue's
 //! `ClaimToken`/`ClaimFileBody` mirrored for review entries, with two
 //! deliberate differences:
 //!
@@ -9,7 +9,7 @@
 //! - the body's identity is a [`ReviewTarget`], not an `IssueKey`.
 //!
 //! The reaping of stale review claims lives in the state reaper
-//! (`crate::state::queue::reap_stale_review_claims`, issue #371);
+//! (`crate::state::queue::reap_stale_review_claims`);
 //! this module ships the acquire/release primitives.
 
 use std::path::PathBuf;

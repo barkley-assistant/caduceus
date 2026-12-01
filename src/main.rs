@@ -47,11 +47,11 @@ fn main() -> ExitCode {
     // Block SIGINT/SIGTERM before any CLI work when this process is a
     // daemon tick (`caduceus run`), so a signal delivered during
     // startup pends instead of hitting the default disposition and
-    // killing the process (issue #270). `run_blocking` installs the
+    // killing the process. `run_blocking` installs the
     // tokio handlers and restores the mask after registration. Bare
     // invocations print help and are exempt; they have no cleanup
     // contract.
-    // Other subcommands (`status`, `queue reset`, `doctor`, ...) keep
+    // Other subcommands (`status`, `queue reset`, `doctor`,...) keep
     // their default signal behaviour, and the supervisor mode above is
     // exempted so the worker TERM-to-KILL contract is unaffected.
     let is_tick_invocation = std::env::args_os().nth(1).is_some_and(|arg| arg == "run");
@@ -185,7 +185,7 @@ fn run_supervisor_mode() -> CaduceusResult<()> {
     let issue_labels_json = issue_labels_json.unwrap_or_else(|| "[]".to_string());
     let branch_name = branch_name.unwrap_or_default();
 
-    // Target selection (DAR §6.1): `--pr-target-json` selects the PR
+    // Target selection: `--pr-target-json` selects the PR
     // review path (parse failure is fatal, matching the issue path's
     // `IssueKey::parse` fail-fast); absence + `--issue` selects the
     // issue path; absence of both keeps the legacy no-flags behaviour
@@ -275,7 +275,7 @@ fn run_supervisor_mode() -> CaduceusResult<()> {
         // `read_frame_sync` reads the header with `read_exact` and
         // validates `len <= MAX_FRAME_BYTES` before allocating, so a
         // partial header or an oversize length is rejected without a
-        // multi-GB allocation — defects #127/#128 in #94.
+        // multi-GB allocation — defects.
         let outcome =
             match caduceus::worker_supervisor::read_frame_sync(&mut std::io::stdin(), &mut buf) {
                 Ok(Some(ControlFrame::Ack)) => PreAck::Ack,
@@ -342,7 +342,7 @@ fn run_supervisor_mode() -> CaduceusResult<()> {
     // `__worker-supervisor` by hand) omit these flags; we leave the
     // inherited environment untouched in that case. Issue-path
     // preservation: an issue target with an empty branch name skips
-    // the sanitized env exactly as the pre-#346 supervisor did.
+    // the sanitized env exactly as the earlier supervisor did.
     if let Some(target) = &target {
         let issue_branch_gate = match target {
             caduceus::executor::WorkTarget::Issue(issue) => !issue.branch_name.is_empty(),
@@ -399,7 +399,7 @@ fn run_supervisor_mode() -> CaduceusResult<()> {
             // `read_frame_sync` validates the length before allocating
             // and uses `read_exact` for the header, so neither an
             // oversize nor a partial header can OOM or corrupt the
-            // parse — defects #127/#128 in #94.
+            // parse — defects.
             match caduceus::worker_supervisor::read_frame_sync(
                 &mut std::io::stdin(),
                 &mut local_buf,

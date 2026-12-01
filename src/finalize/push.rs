@@ -57,7 +57,7 @@ pub struct PushOutcome {
 ///
 /// `ctx` is the active finalization context. The
 /// `remote_url` field of `ctx.repository` is the URL git
-/// pushes to; for v0.1 a `file://` URL is used in
+/// pushes to; a `file://` URL is used in
 /// tests, and a real `https://` URL is used in
 /// production with the operator's credential helper.
 pub async fn push_daemon_branch(

@@ -1,4 +1,4 @@
-//! Live-engine container-environment tests (issue #249; task 2.7).
+//! Live-engine container-environment tests (task 2.7).
 //!
 //! Every test is gated behind `CADUCEUS_RUN_ISOLATION_TESTS` and is
 //! skipped at RUNTIME without it — never failed. The gate is checked
@@ -9,7 +9,6 @@
 //! if std::env::var("CADUCEUS_RUN_ISOLATION_TESTS").is_err() {
 //!     eprintln!("skipping: …");
 //!     return;
-//! }
 //! ```
 //!
 //! The test drives a real Docker/Podman engine through the typed

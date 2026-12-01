@@ -151,7 +151,7 @@ fn corrupt_state_diagnostic_preserves_file() {
         }
         other => panic!("expected CorruptState, got {other:?}"),
     }
-    // The corrupt file is preserved — Phase 1's
+    // The corrupt file is preserved —
     // "preserve corruption for diagnosis" rule.
     assert!(meta_path.exists());
 }
@@ -1069,7 +1069,7 @@ fn report_json_includes_app_version_from_cargo_pkg_version() {
     );
 }
 
-// LOOP-05 (issue #118) is an end-to-end test that runs the real
+// LOOP-05 is an end-to-end test that runs the real
 // `caduceus run` with a worker that exits 1 after writing a success
 // result, then invokes `caduceus status --json` against the resulting
 // state. It lives in `tests/daemon/per_claim_test.rs` alongside the

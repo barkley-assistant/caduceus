@@ -1,5 +1,5 @@
 //! Auto Review domain model — the typed foundation for the review
-//! pipeline (epic #290, spec `docs/architecture/auto-review.md`).
+//! pipeline (spec `docs/architecture/auto-review.md`).
 //!
 //! This module owns the review domain's data shapes and their
 //! parse-time contracts only. It deliberately contains no I/O, no
@@ -8,23 +8,22 @@
 //! - [`ReviewTarget`] — immutable review identity
 //!   `(repository, PR number, head SHA)` frozen at discovery, plus the
 //!   diff context (`base_sha`, `base_ref`, `merge_base`) computed and
-//!   persisted at admission (DAR §2.1).
+//!   persisted at admission.
 //! - [`ReviewState`] — per-`(repo, pr)` durable current-state pointer,
-//!   including the monotonic `review_generation` publication guard
-//!   (DAR §9.4).
+//!   including the monotonic `review_generation` publication guard.
 //! - [`ReviewResult`] / [`Review`] / [`Finding`] — the per-run worker
-//!   result contract (DAR §3). `ReviewResult` is the only review type
+//!   result contract. `ReviewResult` is the only review type
 //!   carrying `schema_version`: it crosses a process boundary and is
-//!   persisted as an opaque version-tagged history blob (DAR §4.3).
+//!   persisted as an opaque version-tagged history blob.
 //!
-//! Diff semantics (DAR §2.2): the review scope is always
+//! Diff semantics: the review scope is always
 //! `git diff <merge_base> <head_sha>` — merge-base (three-dot)
 //! semantics. Endpoint-to-endpoint `base..head` ranges are prohibited;
 //! no helper in this module may format a `..`/`...` range string, and
 //! `base_sha` is context, never a diff endpoint.
 //!
-//! Out of scope here (later issues): migrations (#293), executor
-//! targets (#346), CLI (#318).
+//! Out of scope here (later issues): migrations, executor
+//! targets, CLI.
 
 pub mod finalize;
 pub mod sticky_comment;
@@ -51,20 +50,18 @@ use crate::infra::error::{CaduceusError, CaduceusResult};
 /// breaking change to the wire shape. The v1 parser
 /// ([`parse_review_result`]) rejects documents carrying any other
 /// value; version-aware reading of old history blobs arrives with the
-/// store (#295).
+/// store.
 pub const REVIEW_SCHEMA_VERSION: u32 = 1;
 
-// ---------------------------------------------------------------------------
-// Field caps (DAR §3, §10.3)
+// Field caps
 //
 // Caps are byte budgets (UTF-8), matching the byte-budget world of the
-// sticky-comment renderer (DAR §9.2). Tight where the field is
+// sticky-comment renderer. Tight where the field is
 // worker-produced (adversarial surface; rejections burn retry budget
-// per DAR §8, so limits are generous enough to never reject a sane
+// per the retry rules, so limits are generous enough to never reject a sane
 // result), loose where the field is daemon-authored (storage bounds
 // only). Content-shape rules beyond length (hex form, ref syntax,
-// GitHub naming) belong to the #305 validator.
-// ---------------------------------------------------------------------------
+// GitHub naming) belong to the validator.
 
 /// `Review.summary` — mirrors `MAX_SUMMARY_BYTES`
 /// (`src/worker/worker_contract.rs`).
@@ -83,10 +80,10 @@ pub const MAX_FINDING_PATH_BYTES: usize = 4096;
 /// SHA fields (`head_sha`, `base_sha`, `merge_base`) — fits SHA-1 (40)
 /// and SHA-256 (64) hex forms.
 pub const MAX_SHA_BYTES: usize = 64;
-/// `base_ref` — storage bound; ref-syntax validation is #297/#305.
+/// `base_ref` — storage bound; ref-syntax validation is separate.
 pub const MAX_REF_BYTES: usize = 1024;
 /// `RepositoryId.owner` / `.repo` — coarse storage bound; GitHub
-/// naming rules are #305's validator.
+/// naming rules are enforced by the validator.
 pub const MAX_REPO_COMPONENT_BYTES: usize = 256;
 /// `ReviewState.last_run_id` — mirrors `validate_run_id`
 /// (`src/worktree/worktree.rs`).
@@ -102,11 +99,11 @@ pub const MAX_PUBLISH_ERROR_BYTES: usize = 4096;
 /// GitHub repository identity for the review domain: `(owner, repo)`.
 ///
 /// Deliberately NOT [`crate::github::issue::IssueKey`]: review identity
-/// never enters `IssueKey` (DAR §4.1) — a PR review is not an issue,
+/// never enters `IssueKey` — a PR review is not an issue,
 /// and this type cannot be used as one without the caller explicitly
 /// constructing a separate key. Cheap by design: no registry, no I/O,
 /// no case normalisation (canonical comparison is a store-layer
-/// concern, #295).
+/// concern).
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[serde(rename_all = "snake_case")]
@@ -125,7 +122,7 @@ impl RepositoryId {
     }
 }
 
-/// Immutable review revision identity, frozen at discovery (DAR §2.1).
+/// Immutable review revision identity, frozen at discovery.
 ///
 /// Identity = `(repository, pull_request, head_sha)`. The head SHA is
 /// captured at discovery and never re-resolved; if the PR moves on
@@ -134,7 +131,7 @@ impl RepositoryId {
 /// not identity: base movement with an unchanged head SHA is not a new
 /// review.
 ///
-/// Diff rule (DAR §2.2): review scope is always
+/// Diff rule: review scope is always
 /// `git diff <merge_base> <head_sha>`. Never `base..head`.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -152,7 +149,7 @@ pub struct ReviewTarget {
     /// Base ref name — context.
     pub base_ref: String,
     /// Merge base of `base_sha` and `head_sha`, computed once at
-    /// admission and persisted here (DAR §2.1). Frozen context: all
+    /// admission and persisted here. Frozen context: all
     /// later diff computation and CLI display reuse this value.
     pub merge_base: String,
 }
@@ -161,7 +158,7 @@ pub struct ReviewTarget {
 // Per-PR current state
 // ---------------------------------------------------------------------------
 
-/// Publication FSM stage for the sticky PR comment (DAR §9.1):
+/// Publication FSM stage for the sticky PR comment:
 /// `Pending → Publishing → Published | FailedRetryable`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -173,14 +170,14 @@ pub enum PublicationState {
     FailedRetryable,
 }
 
-/// Per-`(repo, pr)` durable current-state pointer (DAR §3).
+/// Per-`(repo, pr)` durable current-state pointer.
 ///
 /// This is a *current pointer*, not history: per-run history is the
-/// append-only, per-`review_run_id` store (#295, DAR §4.3).
+/// append-only, per-`review_run_id` store.
 ///
 /// **No execution `attempt_count` here** — the queue entry owns
 /// execution attempts; `publication_attempt_count` owns publication
-/// retries; a third counter has no consumer (DAR §3).
+/// retries; a third counter has no consumer.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[serde(rename_all = "snake_case")]
@@ -192,13 +189,13 @@ pub struct ReviewState {
     pub last_verdict: Option<Verdict>,
     pub last_reviewed_at: Option<DateTime<Utc>>,
     /// Authoritative id of the sticky PR comment; marker search is the
-    /// fallback (DAR §9.2).
+    /// fallback.
     pub sticky_comment_id: Option<u64>,
     /// Run id of the most recent review run (opaque daemon string;
     /// 64-byte cap mirrors `validate_run_id`).
     pub last_run_id: Option<String>,
     /// Monotonic per-`(repo, pr)` generation, assigned at admission —
-    /// the stale-publication guard (DAR §9.4): an older generation may
+    /// the stale-publication guard: an older generation may
     /// persist its historical result but must never update the PR's
     /// current presentation.
     pub review_generation: u64,
@@ -211,7 +208,7 @@ pub struct ReviewState {
 
 impl ReviewState {
     /// Fresh state for a PR entering the review pipeline: `Pending`
-    /// publication, zero counters, no observations yet. `#295`'s store
+    /// publication, zero counters, no observations yet. 's store
     /// calls this at admission.
     pub fn new(repository: RepositoryId, pull_request: u64, review_generation: u64) -> Self {
         Self {
@@ -235,9 +232,8 @@ impl ReviewState {
 // Per-run result contract
 // ---------------------------------------------------------------------------
 
-/// Review severity — drives verdict consistency (#305) and deterministic
-/// renderer consumption order (blocking → warnings → suggestions,
-/// DAR §9.2).
+/// Review severity — drives verdict consistency and deterministic
+/// renderer consumption order (blocking → warnings → suggestions).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[serde(deny_unknown_fields)]
@@ -248,7 +244,7 @@ pub enum Severity {
 }
 
 /// Did the code pass the review? Drives **publication only** — never
-/// retry (DAR §8).
+/// retry.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[serde(deny_unknown_fields)]
@@ -258,7 +254,7 @@ pub enum Verdict {
 }
 
 /// Did the review *execute*? Drives **retry** — never publication
-/// (DAR §8). A failed code review is never `Failure`.
+///. A failed code review is never `Failure`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[serde(deny_unknown_fields)]
@@ -269,7 +265,7 @@ pub enum ExecutionStatus {
 
 /// One review finding. Ordering inside `Review.findings` is the
 /// persisted order and is load-bearing: byte-identical re-publication
-/// depends on it (DAR §3, §9.2). Nothing in this module sorts findings.
+/// depends on it. Nothing in this module sorts findings.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[serde(rename_all = "snake_case")]
@@ -292,14 +288,14 @@ pub struct Review {
     pub verdict: Verdict,
     pub summary: String,
     /// Ordered findings; order is preserved verbatim through
-    /// serialization (determinism requirement, DAR §3).
+    /// serialization (determinism requirement).
     pub findings: Vec<Finding>,
 }
 
 /// Per-run structured review result — the canonical,
 /// presentation-independent document the worker harness produces and
 /// the daemon persists as an opaque version-tagged history blob
-/// (DAR §4.3). The PR comment is presentation derived from this; never
+///. The PR comment is presentation derived from this; never
 /// the reverse.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -307,9 +303,9 @@ pub struct Review {
 pub struct ReviewResult {
     /// Document schema version; must equal [`REVIEW_SCHEMA_VERSION`].
     pub schema_version: u32,
-    /// Did the review execute? Drives retry (DAR §8).
+    /// Did the review execute? Drives retry.
     pub status: ExecutionStatus,
-    /// Present iff `status == Success` (the iff-rule itself is #305's
+    /// Present iff `status == Success` (the iff-rule itself is
     /// validator; here it is shape + caps only).
     pub review: Option<Review>,
 }
@@ -353,7 +349,7 @@ fn optional_string(
 /// Strict at every layer: unknown fields rejected by serde, schema
 /// version must equal [`REVIEW_SCHEMA_VERSION`], and the full
 /// validation — status↔review presence, verdict consistency, caps,
-/// path/line semantics — is enforced here (DAR §8, §10.3).
+/// path/line semantics — is enforced here.
 pub fn parse_review_result(json: &str) -> CaduceusResult<ReviewResult> {
     let result: ReviewResult = serde_json::from_str(json).map_err(|err| {
         CaduceusError::Config(format!("review result: malformed document: {err}"))
@@ -369,21 +365,21 @@ pub fn parse_review_result(json: &str) -> CaduceusResult<ReviewResult> {
 }
 
 /// Would a document with this `schema_version` be accepted by this
-/// daemon? Plumbing for the worker-result layer (#305 composes this
-/// into the full validator; DAR §4.3, §8).
+/// daemon? Plumbing for the worker-result layer (this
+/// into the full validator;).
 pub fn review_schema_version_supported(v: u32) -> bool {
     v == REVIEW_SCHEMA_VERSION
 }
 
-/// Full validation for a [`ReviewResult`] (DAR §8, §10.3): the
+/// Full validation for a [`ReviewResult`]: the
 /// status↔review presence rule, verdict consistency against the
 /// blocking-finding count, field caps, and path/line semantics.
 /// Called by [`parse_review_result`] and by the history loader
-/// (`state::review`, #295); the worker ingress
-/// (`worker::parse_review_result_file`, #305) composes it for the
+/// (`state::review`); the worker ingress
+/// (`worker::parse_review_result_file`) composes it for the
 /// execution-failure classification.
 pub fn validate_review_result(result: &ReviewResult) -> CaduceusResult<()> {
-    // Presence rule (DAR §3): review is present iff status Success.
+    // Presence rule: review is present iff status Success.
     match (result.status, &result.review) {
         (ExecutionStatus::Success, None) => {
             return Err(CaduceusError::Config(
@@ -439,7 +435,7 @@ pub fn validate_review_result(result: &ReviewResult) -> CaduceusResult<()> {
             )));
         }
     }
-    // Verdict consistency (DAR §8), checked after per-finding
+    // Verdict consistency, checked after per-finding
     // validity so the first reported failure is the most specific.
     let blocking = review
         .findings
@@ -462,7 +458,7 @@ pub fn validate_review_result(result: &ReviewResult) -> CaduceusResult<()> {
     Ok(())
 }
 
-/// Why a `Finding.path` is malformed (DAR §8): repo-relative means no
+/// Why a `Finding.path` is malformed: repo-relative means no
 /// leading `/`, no `..` component, and no control characters (NUL,
 /// newlines, tabs — `char::is_control` covers them all).
 fn path_rejection_reason(path: &str) -> Option<&'static str> {
@@ -479,7 +475,7 @@ fn path_rejection_reason(path: &str) -> Option<&'static str> {
 }
 
 /// Cap validation for a [`ReviewTarget`] (the store calls this on
-/// load, #295).
+/// load).
 pub fn validate_review_target(target: &ReviewTarget) -> CaduceusResult<()> {
     required_string(
         "review target",
@@ -506,7 +502,7 @@ pub fn validate_review_target(target: &ReviewTarget) -> CaduceusResult<()> {
 }
 
 /// Cap validation for a [`ReviewState`] (the store calls this on
-/// load, #295).
+/// load).
 pub fn validate_review_state(state: &ReviewState) -> CaduceusResult<()> {
     required_string(
         "review state",

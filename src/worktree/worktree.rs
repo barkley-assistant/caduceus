@@ -12,7 +12,7 @@ use crate::infra::config::Config;
 use crate::infra::error::{CaduceusError, CaduceusResult};
 
 /// Outcome of creating one daemon-owned worktree + branch. The
-/// daemon owns the branch name (invariant #5) and the canonical
+/// daemon owns the branch name (invariant) and the canonical
 /// worktree path; worker code never selects a ref or a path.
 #[derive(Clone, Debug)]
 pub struct Worktree {
@@ -61,14 +61,6 @@ impl LockGuard {
             path,
             armed: true,
         }
-    }
-
-    /// Suppress the Drop-side cleanup. Currently unused by
-    /// `create()` (the lock file is removed on every exit), but
-    /// kept for future code paths that may want to keep the file.
-    #[allow(dead_code)]
-    fn disarm(&mut self) {
-        self.armed = false;
     }
 }
 
@@ -591,7 +583,7 @@ async fn git_worktree_list(
 /// Remove a prior-attempt worktree so a retry can recreate from a
 /// clean slate. Uses `git worktree remove --force` and `git worktree
 /// prune`. The branch ref is intentionally preserved in the shared
-/// object store (AC #2).
+/// object store (AC).
 async fn remove_worktree_for_retry(
     runner: &GitRunner,
     main_path: &Path,

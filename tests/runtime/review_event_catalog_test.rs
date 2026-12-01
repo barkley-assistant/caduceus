@@ -1,10 +1,10 @@
-//! AC1 (issue #318): every DAR §13 review event name is asserted to
+//! AC1: every review event name is asserted to
 //! equal its catalog literal exactly.
 //!
-//! The test reads the producing sites' `pub const … : &str` values
+//! The test reads the producing sites' `pub const …: &str` values
 //! through the single `caduceus::runtime::audit::review_events` seam —
 //! NOT a re-declared list — so a drift between the const value and
-//! the §13 catalog is caught at compile/test time, not at log time.
+//! the catalog is caught at compile/test time, not at log time.
 //! AC3 (the verdict/execution distinctness rule) is asserted here too.
 
 use caduceus::runtime::audit::review_events::{
@@ -21,7 +21,7 @@ use caduceus::runtime::audit::review_events::{
 
 #[test]
 fn dar_section_13_catalog_names_match_exactly() {
-    // The §13 catalog block (docs/architecture/auto-review.md lines
+    // The catalog block (docs/architecture/auto-review.md lines
     // 592–605), one assert per line so a failure names the offending
     // event. Order matches the catalog listing.
     assert_eq!(DISCOVERED_EVENT, "review_discovered");
@@ -82,13 +82,13 @@ fn verdict_fail_and_execution_failed_are_distinct_strings() {
     assert!(REVIEW_EXECUTION_FAILED_EVENT.contains("execution"));
 }
 
-/// The out-of-catalog §9.3 event is NOT part of the §13 catalog and
+/// The out-of-catalog event is NOT part of the catalog and
 /// must not be asserted there; pin the boundary so a future edit
 /// cannot quietly fold it in.
 #[test]
 fn skipped_pr_closed_unmerged_is_not_in_the_catalog_seam() {
     // `review_skipped_pr_closed_unmerged` lives only at its producing
-    // site (finalize.rs) and is a §9.3 event, not a §13 catalog name.
+    // site (finalize.rs) and is a event, not a catalog name.
     assert_eq!(
         caduceus::review::finalize::EVENT_SKIPPED_PR_CLOSED_UNMERGED,
         "review_skipped_pr_closed_unmerged"

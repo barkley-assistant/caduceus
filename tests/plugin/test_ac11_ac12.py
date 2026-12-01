@@ -1,4 +1,4 @@
-"""AC-11/AC-12 manifest and subprocess invariant tests."""
+"""AC-12 manifest and subprocess invariant tests."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def test_reconcile_failed_relist_returns_needs_attention(
 
 
 def test_ac11_no_real_hermes_subprocess():
-    """AC-11: Verify no real hermes subprocess in Python integration tests."""
+    """Verify no real hermes subprocess in Python integration tests."""
     src = __file__  # This file's path
     text = Path(src).read_text(encoding="utf-8")
 

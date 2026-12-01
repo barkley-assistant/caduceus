@@ -1,4 +1,4 @@
-//! Self-tests for the v1.0 Phase 1.2 fixtures. Run via
+//! Self-tests for the v1.0 fixtures. Run via
 //! `cargo test --test fixtures_self_test`. These tests are the
 //! primary acceptance evidence for Task 1.2's three acceptance
 //! IDs:
@@ -593,9 +593,7 @@ fn ac03_release_binary_run_supervisor_serves_ready_frame() {
     assert!(status.success(), "supervisor should exit cleanly");
 }
 
-// -----------------------------------------------------------------------
-// AC-04: All fixtures run with no user secrets in environment
-// -----------------------------------------------------------------------
+// All fixtures run with no user secrets in environment
 
 /// ProcessTree can be created and used with `env_clear()`.
 #[cfg(target_os = "linux")]
@@ -639,9 +637,7 @@ fn ac04_release_binary_runs_with_no_user_secrets() {
 // Helpers
 // -----------------------------------------------------------------------
 
-// -----------------------------------------------------------------------
-// Regression: shared tempdir uniqueness (issue #269)
-// -----------------------------------------------------------------------
+// Regression: shared tempdir uniqueness
 
 #[path = "../fixtures/mod.rs"]
 mod fixtures;
@@ -660,7 +656,7 @@ use std::time::{Duration, Instant};
 
 #[test]
 fn shared_tempdir_paths_are_distinct_under_parallel_same_label() {
-    // Regression for issue #269: the pre-fix helpers derived
+    // Regression: the pre-fix helpers derived
     // uniqueness from the wall clock (SystemTime nanoseconds), which
     // collides on the coarse-clock macOS runner (~1 us) under
     // parallel threads.

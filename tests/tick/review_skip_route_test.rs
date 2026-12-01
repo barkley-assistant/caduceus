@@ -1,4 +1,4 @@
-//! Review-side router tests (issue #339, DAR §8.1): the fourth-route
+//! Review-side router tests: the fourth-route
 //! quiet-skip fan-out of `handle_review_infra_or_retry` on a
 //! `ReviewRunGuard`, mirroring `tests/daemon/awaiting_review_test.rs`
 //! for the issue guard.

@@ -127,8 +127,7 @@ pub struct Services {
     pub executor: Arc<dyn crate::executor::Executor>,
     /// Host disk-pressure watchdog shared across the tick: the tick's
     /// sampler refreshes it, the OCI executor consults it for
-    /// dispatch refusal and links its token into in-flight runs
-    /// (issue #245).
+    /// dispatch refusal and links its token into in-flight runs.
     pub disk: Arc<DiskPressureGuard>,
     pub pool: Arc<Pool>,
 }

@@ -15,7 +15,7 @@
 //! version drift:
 //!
 //! - **(Preferred) Runtime version check with early skip** — used by AC-01,
-//!   AC-02, AC-04, AC-05, AC-06, AC-07, AC-08, AC-10. These tests call
+//!   AC-02,,, AC-10. These tests call
 //!   [`preflight_or_skip`] at the top; if `hermes` is absent or its version
 //!   is not in the supported range, the test prints a skip notice to stderr
 //!   and returns (counts as passing in `cargo test`). This keeps CI green
@@ -55,7 +55,7 @@
 //! Python `install_plugin` fixture in `tests/conftest.py`) and then
 //! enables it with `hermes plugins enable caduceus --allow-tool-override`.
 //! This achieves the same end-state as `hermes plugins install` without
-//! hitting the network. The design (Engram #103) explicitly documents
+//! hitting the network. The design explicitly documents
 //! this fallback path.
 //!
 //! ## Run
@@ -343,16 +343,14 @@ fn full_bootstrap(hermes: &Path, home: &Path) -> bool {
     true
 }
 
-// ---------------------------------------------------------------------------
 // AC-01: Plugin install from local git-init tempdir copy.
 //
 // `hermes plugins install` expects a Git URL or `owner/repo` shorthand and
-// does NOT accept local filesystem paths. Per the design (Engram #103),
+// does NOT accept local filesystem paths. Per the design,
 // the fallback is a copy-only path: bootstrap the plugin tree into
 // `$HERMES_HOME/plugins/caduceus/` and assert the post-install end-state.
 // This achieves the same observable contract as `hermes plugins install`
 // (plugin registered and discoverable) without hitting the network.
-// ---------------------------------------------------------------------------
 
 #[test]
 fn test_ac01_plugin_install() {
@@ -480,9 +478,7 @@ fn test_ac03_setup_idempotent() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// AC-04: Cron install succeeds after setup.
-// ---------------------------------------------------------------------------
+// Cron install succeeds after setup.
 
 #[test]
 #[ignore = "env: requires hermes binary (HERMES_BIN env var or PATH-resolved); absent on CI runner"]
@@ -506,7 +502,7 @@ fn test_ac04_cron_install_happy() {
     // Cron-install after setup. In a no-gateway hermetic env, cron-install
     // exits 0 but reports a structured "cannot list cron jobs" capability
     // error (the cron provider is the gateway, which is absent). This is
-    // the documented AC-07 behavior — the test asserts the command runs
+    // the documented behavior — the test asserts the command runs
     // through the real CLI without crashing and produces observable output
     // referencing the cron capability.
     let (cron_code, cron_stdout, cron_stderr) = run_hermes(
@@ -535,8 +531,8 @@ fn test_ac04_cron_install_happy() {
     // If cron-install succeeded (exit 0 AND no capability error in output),
     // the cron wrapper must be present at the canonical path. In a no-gateway
     // env, cron-install reports a structured capability error instead, so
-    // the wrapper is not created — that is the documented AC-07 behavior,
-    // not an AC-04 failure.
+    // the wrapper is not created — that is the documented behavior,
+    // not an failure.
     let capability_absent = combined.contains("cannot")
         || combined.contains("unavailable")
         || combined.contains("malformed");
@@ -550,9 +546,7 @@ fn test_ac04_cron_install_happy() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// AC-05: Cron install fails cleanly when capability absent (no setup).
-// ---------------------------------------------------------------------------
+// Cron install fails cleanly when capability absent (no setup).
 
 #[test]
 fn test_ac05_cron_install_no_setup() {
@@ -595,9 +589,7 @@ fn test_ac05_cron_install_no_setup() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// AC-06: Doctor and status through real CLI.
-// ---------------------------------------------------------------------------
+// Doctor and status through real CLI.
 
 #[test]
 #[ignore = "env: requires hermes binary (HERMES_BIN env var or PATH-resolved); absent on CI runner"]
@@ -650,12 +642,10 @@ fn test_ac06_doctor_and_status() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// AC-07: Gateway prerequisite — doctor reports gateway-inactive, never
+// Gateway prerequisite — doctor reports gateway-inactive, never
 // starts the gateway.
 //
 // Uses the (Preferred) runtime version check + early skip.
-// ---------------------------------------------------------------------------
 
 #[test]
 #[ignore = "env: requires hermes binary (HERMES_BIN env var or PATH-resolved); absent on CI runner"]
@@ -683,7 +673,7 @@ fn test_ac07_gateway_prerequisite() {
     // In a no-gateway hermetic env, doctor MUST exit 2.
     if doctor_code != 2 {
         // If the env happens to have a gateway, we still assert doctor ran
-        // without crashing and produced output. The strict AC-07 assertion
+        // without crashing and produced output. The strict assertion
         // (exit 2 + gateway findings) only holds when no gateway is running.
         eprintln!(
             "AC-07: doctor exited {doctor_code} (not 2) — a gateway may be running in this env; skipping strict gateway-prerequisite assertion"
@@ -703,14 +693,12 @@ fn test_ac07_gateway_prerequisite() {
 
     // The test must NEVER invoke `hermes gateway start` or
     // `hermes gateway stop`. This is enforced by code review of this file
-    // (no such call exists here) and by the spec's AC-07 contract.
+    // (no such call exists here) and by the spec's contract.
 }
 
-// ---------------------------------------------------------------------------
-// AC-08: Update preserves state — re-run setup after cron-install.
+// Update preserves state — re-run setup after cron-install.
 //
 // Uses the (Preferred) runtime version check + early skip.
-// ---------------------------------------------------------------------------
 
 #[test]
 #[ignore = "env: requires hermes binary (HERMES_BIN env var or PATH-resolved); absent on CI runner"]

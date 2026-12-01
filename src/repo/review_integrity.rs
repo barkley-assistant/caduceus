@@ -1,5 +1,4 @@
-//! Post-run enforcement of the review worker's read-only contract
-//! (DAR §6.4, §10.1, §10.2; issue #306).
+//! Post-run enforcement of the review worker's read-only contract.
 //!
 //! The security model is deliberate: the RO `.git` shadow prevents
 //! git-metadata mutation; tracked source files are technically
@@ -8,12 +7,12 @@
 //! and therefore invisible to the dirty check, so they get an
 //! explicit pre/post digest comparison.
 //!
-//! Three-way separation (DAR §10.2): allowed worker output (the
+//! Three-way separation: allowed worker output (the
 //! result file — OCI: off-worktree, TrustedHost: untracked in the
 //! worktree root) / build artefacts (untracked noise) / forbidden
 //! daemon control files (`worker-prompt.md`, `review-worktree.json`).
 //!
-//! The caller (#339's dispatch loop) runs [`enforce_review_read_only`]
+//! The caller (dispatch loop) runs [`enforce_review_read_only`]
 //! after worker exit and before result acceptance, on every post-exit
 //! path; on [`CaduceusError::ReviewSourceMutation`] it calls
 //! [`finish_mutation_violation`] and must NOT tear down the worktree
@@ -29,7 +28,7 @@ use crate::review::ReviewTarget;
 use crate::worker::prompt::PROMPT_FILENAME;
 use crate::worktree::GitRunner;
 
-/// DAR §13 event name for the mutation-violation terminal route.
+/// Event name for the mutation-violation terminal route.
 pub const MUTATION_VIOLATION_EVENT: &str = "review_mutation_violation";
 
 /// Stable terminal source tag persisted as `blocked_source`.
@@ -39,7 +38,7 @@ pub const MUTATION_VIOLATION_SOURCE: &str = "review/mutation_violation";
 /// error detail (bounded logging surface).
 pub const MAX_MUTATION_DETAIL_LINES: usize = 20;
 
-/// Pre/post digests of the daemon-owned control files (DAR §10.2).
+/// Pre/post digests of the daemon-owned control files.
 /// Fixed file set by design — no config knob.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReviewControlFileDigests {
@@ -47,7 +46,7 @@ pub struct ReviewControlFileDigests {
     pub worktree_metadata_sha256: String,
 }
 
-/// Post-run tracked-file dirty check (DAR §10.1):
+/// Post-run tracked-file dirty check:
 /// `git -C <worktree> status --porcelain --untracked-files=no` with NO
 /// config overrides — the worktree's own git config (mirror config +
 /// checked-out `.gitattributes`) governs smudge/clean, which is what
@@ -61,7 +60,7 @@ pub struct ReviewControlFileDigests {
 /// A git-status FAILURE (nonzero exit / timeout / not-a-repo) is
 /// `CaduceusError::Git` — `FailureClass::Infrastructure`, NOT a
 /// mutation violation: a check that cannot run has detected nothing
-/// (DAR §8.1's Terminal row requires a *detected* mutation).
+/// (Terminal row requires a *detected* mutation).
 /// Cancellation propagates as [`CaduceusError::Cancelled`].
 pub async fn check_tracked_files_clean(runner: &GitRunner, worktree: &Path) -> CaduceusResult<()> {
     let output = runner
@@ -121,7 +120,7 @@ fn sha256_file(path: &Path) -> CaduceusResult<String> {
 }
 
 /// Capture the pre-run digests of the daemon-owned control files
-/// (DAR §10.2). Called after the prompt is written and before the
+///. Called after the prompt is written and before the
 /// worker is spawned. A missing/unreadable control file here is a
 /// daemon-setup bug (`CaduceusError::Io`, Infrastructure) — the worker
 /// has not run yet, so no mutation is possible.
@@ -133,7 +132,7 @@ pub fn capture_control_file_digests(worktree: &Path) -> CaduceusResult<ReviewCon
 }
 
 /// Verify the post-run digests against the captured pre-run digests
-/// (DAR §10.2). Deletion is modification: a post-run read failure of a
+///. Deletion is modification: a post-run read failure of a
 /// control file is a violation, not an Io error (the worker had write
 /// access to the worktree). A hash mismatch names the file and both
 /// digests.
@@ -187,8 +186,8 @@ pub fn verify_control_file_digests(
     Ok(())
 }
 
-/// Composed enforcement (DAR §10): the dirty check first, then the
-/// control-file digests. #339 calls this after worker exit and before
+/// Composed enforcement: the dirty check first, then the
+/// control-file digests. this after worker exit and before
 /// result acceptance, on every post-exit path (including
 /// result-missing: a violation is independent of result presence).
 pub async fn enforce_review_read_only(
@@ -200,7 +199,7 @@ pub async fn enforce_review_read_only(
     verify_control_file_digests(worktree, pre)
 }
 
-/// Emit the DAR §13 mutation-violation event. Warn level matches the
+/// Emit the mutation-violation event. Warn level matches the
 /// terminal-block precedent — this is a contract violation requiring
 /// operator attention.
 pub fn emit_review_mutation_violation(target: &ReviewTarget, worktree: &Path, detail: &str) {
@@ -216,8 +215,8 @@ pub fn emit_review_mutation_violation(target: &ReviewTarget, worktree: &Path, de
     );
 }
 
-/// Composed terminal route for a mutation violation (DAR §8.1,
-/// §10.1-10.2; AC3/AC4). Emits the DAR §13 event FIRST (the violation
+/// Composed terminal route for a mutation violation (
+///; AC3/AC4). Emits the event FIRST (the violation
 /// was observed regardless of whether routing succeeds), then routes
 /// the review queue entry to `NeedsAttention` with
 /// `blocked_recovery_hint` pointing at the preserved worktree.
@@ -225,12 +224,12 @@ pub fn emit_review_mutation_violation(target: &ReviewTarget, worktree: &Path, de
 /// The worktree is deliberately NOT torn down on this route — it is
 /// forensic evidence (contrast with the issue queue's
 /// `finish_needs_attention`, which tears down). The review reaper
-/// reclaims it by age. Callers (#339) must not tear it down either.
+/// reclaims it by age. Callers must not tear it down either.
 ///
 /// Returns an error when `err` is not a
 /// [`CaduceusError::ReviewSourceMutation`] — this route is only for
 /// mutation violations; all other classifications flow through the
-/// normal review router (#339).
+/// normal review router.
 pub fn finish_mutation_violation(
     store: &crate::state::review::ReviewStore,
     claim: crate::state::review::ReviewClaimToken,

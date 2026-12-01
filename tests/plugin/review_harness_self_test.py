@@ -1,12 +1,12 @@
 """Self-tests for the deterministic review worker harness (caduceus
-#327, plan T4).
+plan T4).
 
 The harness is the spawned-process seam for PR-review runs; these
 tests drive it as a subprocess exactly the way the daemon (or the
 bridge) would: environment in, exit code + result file out. Coverage:
 
 * well-ordered prompt -> section-order assertion passes, schema
-  version read from §2 and injected into the result document;
+  version read from and injected into the result document;
 * reordered prompt -> harness fails (the determinism guarantee);
 * missing section -> harness fails;
 * every FAKE_REVIEW_RESULT value produces the expected exit code and
@@ -127,7 +127,7 @@ def test_missing_section_fails(tmp_path):
 
 
 def test_missing_schema_version_fails(tmp_path):
-    # Keep the §2 heading prefix (so the section-order check passes)
+    # Keep the heading prefix (so the section-order check passes)
     # but drop the version digit, isolating the schema-version read.
     prompt = full_prompt().replace("ReviewResult v1)", "ReviewResult v)")
     proc = run_harness(tmp_path, prompt, "pass")

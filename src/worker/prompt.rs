@@ -20,7 +20,7 @@
 //!   context JSON cannot terminate the prompt's structural
 //!   sections.
 //!
-//! Investigation prompts were removed in release N+1 (issue #331);
+//! Investigation prompts were removed in v2.0.0;
 //! every admitted ticket is a code ticket.
 //!
 //! The encoded prompt is capped at 2 MiB; exceeding the cap is
@@ -51,8 +51,8 @@ pub const PROMPT_FILENAME: &str = "worker-prompt.md";
 /// Build the canonical worker prompt.
 ///
 /// * `issue` — the fetched issue detail.
-/// * `ticket_type` — always `Code` in N+1 (investigation removed,
-///   issue #331); the parameter stays so the prompt header can
+/// * `ticket_type` — always `Code` in v2.0.0 (investigation removed);
+///   the parameter stays so the prompt header can
 ///   label the run.
 /// * `context_json` — the verbatim `CADUCEUS_CONTEXT_JSON`
 ///   document. The full context JSON is embedded verbatim

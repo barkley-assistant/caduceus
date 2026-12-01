@@ -1,5 +1,5 @@
-//! Sticky PR comment publication for Auto Review (DAR §9.2–9.3,
-//! §10.3 — `docs/architecture/auto-review.md`; issue #308).
+//! Sticky PR comment publication for Auto Review (
+//! — `docs/architecture/auto-review.md`;).
 //!
 //! One comment per PR carries the current review verdict. Ownership:
 //! `ReviewState.sticky_comment_id` is authoritative; a marker search
@@ -13,11 +13,11 @@
 //! in `update` mode only)) first and NEVER front-truncates — only
 //! findings are dropped from the tail, inside a hard byte budget.
 //!
-//! [`publish`] owns the four gone-states (DAR §9.3): a deleted comment
+//! [`publish`] owns the four gone-states: a deleted comment
 //! (A) is recovered via marker search; a vanished PR (B) and a
 //! closed-unmerged PR (C) are quiet skips; a merged PR (D) publishes.
 //! The stale-generation suppression decision itself belongs to the
-//! #310 finalizer — this module takes the current [`ReviewState`] in
+//! Finalizer — this module takes the current [`ReviewState`] in
 //! and returns a [`StickyOutcome`] out; it never touches the store, so
 //! the `review_generation` CAS guard stays with the finalizer.
 
@@ -37,18 +37,18 @@ use crate::review::{Finding, Review, ReviewState, Severity, Verdict};
 // Constants
 // ---------------------------------------------------------------------------
 
-/// The one-per-PR auto-review marker (DAR §9.2). Hidden HTML comment,
+/// The one-per-PR auto-review marker. Hidden HTML comment,
 /// no run id — exactly one sticky comment per PR, not per run, so
-/// marker adoption works across runs. Pre-#394 publications carry this
+/// marker adoption works across runs. Pre- publications carry this
 /// UNTAGGED form; new publications carry the generation tag
 /// ([`marker_for_generation`]) and parse as generation N (untagged
 /// legacy comments parse as generation 0).
 pub const REVIEW_MARKER: &str = "<!-- caduceus-auto-review -->";
 
-/// Generation-tagged marker (issue #394): `<!-- caduceus-auto-review
+/// Generation-tagged marker: `<!-- caduceus-auto-review
 /// gen=N -->`. New publications always carry the tag; update-mode
 /// PATCHes rewrite the body whole, so the tag advances for free.
-/// Pre-#394 comments carry the untagged marker and parse as gen 0.
+/// Pre- comments carry the untagged marker and parse as gen 0.
 pub fn marker_for_generation(generation: u64) -> String {
     format!("<!-- caduceus-auto-review gen={generation} -->")
 }
@@ -84,27 +84,27 @@ const TRUNCATION_NOTICE: &str = "_Additional findings truncated to fit the comme
 pub struct RenderInput<'a> {
     /// The validated review to publish. Failure results never reach the
     /// renderer — the caller finalizes `ExecutionStatus::Success`
-    /// reviews only (DAR §8).
+    /// reviews only.
     pub review: &'a Review,
     /// Head SHA the review was run against (identity, frozen at
     /// discovery).
     pub reviewed_head_sha: &'a str,
     /// The PR's current head SHA at publication time. When this differs
     /// from `reviewed_head_sha`, the renderer emits the stale-revision
-    /// notice (DAR §9.2: stale results still publish with the reviewed
+    /// notice (stale results still publish with the reviewed
     /// SHA noted).
     pub current_head_sha: Option<&'a str>,
     /// The completing run's `review_generation` — 1 on first
     /// publication. Any generation > 1 renders the update banner in
-    /// `update` mode (issue #393): the sticky comment is edited in
+    /// `update` mode: the sticky comment is edited in
     /// place, so the banner is the at-a-glance signal that the review
     /// was re-run for a new commit. In `new_comment` mode the banner
-    /// is suppressed at every generation (issue #394) — the fresh
+    /// is suppressed at every generation — the fresh
     /// comment IS the visibility.
     pub review_generation: u64,
-    /// How this review generation reaches the PR (issue #394):
+    /// How this review generation reaches the PR:
     /// `Update` PATCHes the single sticky comment in place (and
-    /// renders the #393 banner on re-publication); `NewComment`
+    /// renders the banner on re-publication); `NewComment`
     /// publishes a fresh comment per generation and suppresses the
     /// banner. Set once by the finalizer from `cfg.auto_review()`;
     /// `publish` never re-derives the mode from config — the rendered
@@ -114,7 +114,7 @@ pub struct RenderInput<'a> {
 }
 
 /// Render the sticky comment body. Pure and deterministic: the same
-/// [`RenderInput`] always produces byte-identical output (DAR §9.2,
+/// [`RenderInput`] always produces byte-identical output (
 /// "re-publishing the same result is byte-identical").
 ///
 /// Layout (fixed order — header reserved first, never front-truncated):
@@ -123,7 +123,7 @@ pub struct RenderInput<'a> {
 ///    `<!-- caduceus-auto-review gen=N -->`).
 /// 2. Blank line.
 /// 3. Update banner (only when `review_generation > 1` AND
-///    `publication_mode == Update`, issue #393/#394): a
+///    `publication_mode == Update`, /#394): a
 ///    `> [!IMPORTANT]` alert panel naming the reviewed short SHA and
 ///    the generation, so an in-place edit is visible at a glance. In
 ///    `new_comment` mode the banner never renders — the fresh comment
@@ -154,11 +154,11 @@ pub fn render_sticky_comment(input: &RenderInput<'_>) -> String {
     let mut head = String::new();
     head.push_str(&marker);
     head.push_str("\n\n");
-    // Update banner (issue #393): re-publications edit the comment in
+    // Update banner: re-publications edit the comment in
     // place, so the banner is the at-a-glance signal. Pushed onto
     // `head` BEFORE the reserve computation below, which makes it
     // part of the never-front-truncated header with zero budget-math
-    // changes. In `new_comment` mode (issue #394) the banner NEVER
+    // changes. In `new_comment` mode the banner NEVER
     // renders — the fresh comment per generation is the visibility.
     if input.review_generation > 1 && input.publication_mode == PublicationMode::Update {
         head.push_str(&format!(
@@ -234,7 +234,7 @@ pub fn render_sticky_comment(input: &RenderInput<'_>) -> String {
 /// Findings in renderer consumption order: Blocking → Warning →
 /// Suggestion, stable within severity (stable sort preserves the
 /// persisted `findings` order, which is load-bearing for byte-identical
-/// re-publication — DAR §3, §9.2).
+/// re-publication —).
 fn findings_in_severity_order(review: &Review) -> Vec<&Finding> {
     let mut ordered: Vec<&Finding> = review.findings.iter().collect();
     ordered.sort_by_key(|finding| match finding.severity {
@@ -310,7 +310,7 @@ struct MarkerCommentWire {
     body: Option<String>,
 }
 
-/// What the marker scan is looking for (issue #394).
+/// What the marker scan is looking for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MarkerTarget {
     /// Adopt the marker-bearing comment with the HIGHEST generation
@@ -356,7 +356,7 @@ fn marker_generation(body: &str) -> u64 {
 ///   generation" rule. Scans every page (the max may be on any page),
 ///   still bounded by the page cap.
 ///
-/// This is the ownership fallback (DAR §9.2): `sticky_comment_id` is
+/// This is the ownership fallback: `sticky_comment_id` is
 /// authoritative; this is the recovery path when the id is stale
 /// (gone-state A) or when a crash happened between create and
 /// id-persist (crash-heal, AC3).
@@ -448,11 +448,9 @@ fn next_page_url(response: &Response, next_page_number: u32) -> Option<Url> {
     Url::parse(&combined).ok()
 }
 
-// ---------------------------------------------------------------------------
-// Publish (four gone-states, DAR §9.3)
-// ---------------------------------------------------------------------------
+// Publish (four gone-states)
 
-/// Why [`publish`] did or did not touch GitHub. Drives the #310
+/// Why [`publish`] did or did not touch GitHub. Drives the
 /// finalizer's FSM transitions and event emission.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StickyOutcome {
@@ -474,15 +472,15 @@ pub enum StickyOutcome {
     /// Gone-state B: PR lookup 404. Quiet skip; NEVER recreate (AC4).
     PrNotFound,
     /// Gone-state C: PR closed without merge. Quiet skip + event
-    /// (emitted by #310); the historical result remains persisted (AC4).
+    /// (emitted by); the historical result remains persisted (AC4).
     PrClosedUnmerged,
-    /// Reserved for the #310 finalizer: the merge was detected after
+    /// Reserved for the finalizer: the merge was detected after
     /// the stale-generation guard suppressed the publication. `publish`
     /// itself always publishes merged PRs (`Published` / `Unchanged`).
     PrMergedSuppressed,
-    /// Reserved for the #310 finalizer: the completing run's generation
-    /// is older than the current `ReviewState.review_generation` (DAR
-    /// §9.4). `publish` does not own the suppression decision; it only
+    /// Reserved for the finalizer: the completing run's generation
+    /// is older than the current `ReviewState.review_generation`.
+    /// `publish` does not own the suppression decision; it only
     /// surfaces the state the finalizer needs.
     SuppressedStaleGeneration,
 }
@@ -514,7 +512,7 @@ async fn fetch_comment_body(
 ///
 /// * `state` is the current [`ReviewState`] (authoritative
 ///   `sticky_comment_id`, if any). The store is NOT written here — the
-///   returned [`StickyOutcome`] carries the id the #310 finalizer must
+///   returned [`StickyOutcome`] carries the id the finalizer must
 ///   persist, keeping the `review_generation` CAS guard at the
 ///   finalizer.
 /// * `input` carries the review + SHAs (consumed by the pure renderer).
@@ -524,7 +522,7 @@ async fn fetch_comment_body(
 ///
 /// Flow: gone-states B/C are classified first (`PrNotFound` /
 /// `PrClosedUnmerged`, no HTTP); D (merged) and still-open proceed.
-/// Then the publication mode (issue #394) picks the branch:
+/// Then the publication mode picks the branch:
 ///
 /// * `update` (default): with an authoritative id — fetch the current
 ///   body, byte-identical → `Unchanged` (no PATCH); different → PATCH.
@@ -538,7 +536,7 @@ async fn fetch_comment_body(
 ///   `gen=N` marker search is the only adoption path — found → compare/
 ///   PATCH/recreate the gen-N comment; absent → create. Historical
 ///   generations are never touched.
-#[allow(clippy::too_many_arguments)] // plan §3.4 surface: fixed 8-arg #310 contract
+#[allow(clippy::too_many_arguments)] // plan surface: fixed 8-arg contract
 pub async fn publish(
     client: &Client,
     cfg: &Config,
@@ -549,7 +547,7 @@ pub async fn publish(
     input: &RenderInput<'_>,
     pr_state: MergeStatus,
 ) -> CaduceusResult<StickyOutcome> {
-    // Gone-states B/C/D classification (DAR §9.3). B and C are quiet
+    // Gone-states B/C/D classification. B and C are quiet
     // skips with zero HTTP; D (merged) and still-open publish.
     match pr_state {
         MergeStatus::NotFound => return Ok(StickyOutcome::PrNotFound),
@@ -558,13 +556,13 @@ pub async fn publish(
     }
 
     let body = render_sticky_comment(input);
-    // Public-voice gate BEFORE any HTTP (DAR §9.2; the wrappers gate
+    // Public-voice gate BEFORE any HTTP (the wrappers gate
     // again internally, but the marker search and body compare below
     // are GETs, so the explicit gate here guarantees zero network
     // traffic for a rejected body).
     check_voice_or_error(&body, cfg, VoiceChannel::Comment)?;
     match input.publication_mode {
-        // New-comment mode (issue #394): a FRESH comment per review
+        // New-comment mode: a FRESH comment per review
         // generation; historical comments are never edited. The
         // gen-scoped marker search is the only adoption path —
         // `sticky_comment_id` is ignored for targeting because it
@@ -697,7 +695,7 @@ pub async fn publish(
 /// PATCH an existing (authoritative or adopted) comment id. A 404 here
 /// is gone-state A and routes to recovery with the caller's
 /// [`MarkerTarget`]; everything else propagates.
-#[allow(clippy::too_many_arguments)] // fixed 8-arg internal surface (issue #394)
+#[allow(clippy::too_many_arguments)] // fixed 8-arg internal surface
 async fn apply_update(
     client: &Client,
     cfg: &Config,
@@ -727,7 +725,7 @@ async fn apply_update(
     }
 }
 
-/// Gone-state A recovery (DAR §9.3 row A): the comment id is stale
+/// Gone-state A recovery (row A): the comment id is stale
 /// (deleted by a human). Search the marker (capped pages, using the
 /// caller's [`MarkerTarget`]); adopt the found comment via PATCH —
 /// never create a duplicate when adoption is possible — otherwise
@@ -735,8 +733,8 @@ async fn apply_update(
 /// `CommentGoneRecreated` with the id to persist. A single recovery
 /// pass: if the adopted PATCH 404s too (deleted in the race window),
 /// fall through to create-new; if the create fails, the error
-/// propagates for #310's retryable-failure handling.
-#[allow(clippy::too_many_arguments)] // fixed 8-arg internal surface (issue #394)
+/// propagates for retryable-failure handling.
+#[allow(clippy::too_many_arguments)] // fixed 8-arg internal surface
 async fn recreate_after_comment_gone(
     client: &Client,
     cfg: &Config,

@@ -1,4 +1,4 @@
-//! Durable CI-failure rejection set for Auto Review (issue #435).
+//! Durable CI-failure rejection set for Auto Review.
 //!
 //! A head SHA that failed the CI gate is recorded once so later polls
 //! hit the existing already-complete dedup without a further CI

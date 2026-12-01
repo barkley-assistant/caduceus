@@ -15,7 +15,7 @@
 //!   [`sandbox_spec::resolve`] → [`sandbox_renderer::render`] pipeline;
 //!   the single crash-safe lifecycle lives in [`oci_lifecycle`].
 //!
-//! # Target-neutral boundary (DAR §6.1)
+//! # Target-neutral boundary
 //!
 //! [`ExecutorSpec`] carries a [`WorkTarget`] — the work item a run
 //! addresses — instead of flat issue-shaped fields. Issue runs keep
@@ -57,7 +57,7 @@ pub use sandbox_spec::{
     EngineMode, GitShadowKind, MountSpec, RuntimeFacts, SandboxEngine, SandboxSpec,
 };
 
-/// The work item a worker run targets (DAR §6.1). Issue runs carry the
+/// The work item a worker run targets. Issue runs carry the
 /// historical issue payload (a lossless rename of the former flat
 /// [`ExecutorSpec`] fields); PR review runs carry the frozen review
 /// identity. No variant may be faked into the other: constructing a PR
@@ -72,7 +72,7 @@ pub enum WorkTarget {
 
 /// Issue-path payload — byte-for-byte the former flat `ExecutorSpec`
 /// issue fields, kept so the issue env contract and supervisor argv
-/// stay unchanged (DAR §6.1).
+/// stay unchanged.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IssueWorkTarget {
     /// The issue key being worked on.
@@ -168,7 +168,7 @@ pub trait Executor: Send + Sync {
 /// `Services::production`; tests inject their own `Arc<dyn Executor>`
 /// via `Services::for_tests`. The shared [`DiskPressureGuard`] is
 /// wired into the OCI executor (dispatch refusal + in-flight
-/// termination on breach, issue #245); TrustedHost ignores it —
+/// termination on breach); TrustedHost ignores it —
 /// trusted-host work is structurally excluded from the watchdog.
 pub fn executor_for_config(cfg: &Config, disk: Arc<DiskPressureGuard>) -> Arc<dyn Executor> {
     match cfg.executor_mode {

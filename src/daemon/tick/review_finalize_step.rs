@@ -1,15 +1,15 @@
-//! In-tick review publication finalizer poll (issue #310, DAR §9.1).
+//! In-tick review publication finalizer poll.
 //!
 //! Step 5.6 of the tick pipeline (after PR discovery, before the issue
 //! drain): scan the review store for due finalizations
 //! ([`crate::state::review::ReviewStore::due_finalizations`]) and run
 //! the publication FSM ([`crate::review::finalize_review`]) for each.
 //!
-//! Isolation mirrors #312's discovery step: per-entry failures are
+//! Isolation mirrors discovery step: per-entry failures are
 //! logged + counted + skipped (one bad entry never aborts the poll);
 //! the step itself never returns `Err` for a per-entry condition and
 //! never aborts the tick. Dispatch routing / completion-driven wakeups
-//! remain #339's — this module only polls.
+//! remain — this module only polls.
 
 use tracing::warn;
 
@@ -24,7 +24,7 @@ pub struct PublicationStats {
     pub attempted: u32,
     /// Publications (created, updated, or idempotently confirmed).
     pub published: u32,
-    /// Stale-generation suppressions (§9.4).
+    /// Stale-generation suppressions.
     pub suppressed: u32,
     /// Quiet skips (PR-404, closed-unmerged, non-success results) and
     /// pre-state guard passes (already-final, retry-not-due,
@@ -85,7 +85,7 @@ pub(crate) async fn poll_publication_step(
 }
 
 /// Test seam: same loop as [`poll_publication_step`] against an
-/// explicit config (mirrors #312's `poll_review_step` seam). Errors are
+/// explicit config (mirrors `poll_review_step` seam). Errors are
 /// counted, never propagated, so one bad entry cannot fail a test's
 /// surrounding assertions.
 pub async fn poll_publication_step_for_tests(

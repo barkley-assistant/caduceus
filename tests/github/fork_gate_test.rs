@@ -1,4 +1,4 @@
-//! Phase-1 fork-gate predicate and skip-event tests (issue #316).
+//! Fork-gate predicate and skip-event tests.
 //!
 //! Coverage:
 //!
@@ -6,9 +6,9 @@
 //!   fork, and every `Option` degenerate row (null/absent head repo —
 //!   the deleted-head-branch fixture — plus base-side degenerates).
 //! - Fail-closed property: only a proven `SameRepo` row passes the
-//!   gate (AC3 by construction until #312 wires the gate into
+//!   gate (AC3 by construction until the gate into
 //!   discovery).
-//! - Skip-event emission: the DAR §13
+//! - Skip-event emission: the
 //!   `review_skipped_fork_unsupported` event carries repo + PR +
 //!   head-repo identity, and the nullable-head-repo row emits the same
 //!   event with a `"null"` identity sentinel.
@@ -23,7 +23,7 @@
 //! The event-capture tests are `#[serial_test::serial]`: `tracing_core`
 //! caches callsite interest process-wide, so a sibling test exercising
 //! the same callsite without a subscriber installed would silently
-//! drop the captured event (the #167 finding).
+//! drop the captured event (the finding).
 
 use caduceus::github::fork_gate::{
     classify_fork, emit_fork_gate_skip, ForkStatus, FORK_SKIP_EVENT,

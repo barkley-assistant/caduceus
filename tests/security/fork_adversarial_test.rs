@@ -1,4 +1,4 @@
-//! Fork adversarial integration (issue #324, DAR §11.2).
+//! Fork adversarial integration.
 //!
 //! Proves a fork PR fixture flows through the discovery loop and is
 //! skipped with `review_skipped_fork_unsupported` WITHOUT being
@@ -6,7 +6,7 @@
 //! tested in `tests/github/fork_gate_test.rs`; the `RowAction` is
 //! tested in `tests/daemon/review_discovery_test.rs:fork_skips_...`;
 //! THIS test proves the end-to-end discovery loop holds against the
-//! #327 `fork.json` wire fixture.
+//! `fork.json` wire fixture.
 
 use std::future::Future;
 use std::path::Path;
@@ -49,7 +49,7 @@ fn discovery_config(root: &Path, api_base: &str) -> Config {
 
 /// Capture the fork-skip event through the serial +
 /// `tracing_appender::non_blocking` discipline (`tracing_core` caches
-/// callsite interest process-wide — the #167 finding; the same
+/// callsite interest process-wide — the finding; the same
 /// callsite is exercised by `fork_gate_test.rs` and
 /// `review_discovery_test.rs`, so this must not run concurrently).
 #[test]
@@ -63,7 +63,7 @@ fn fork_pr_fixture_never_enqueued() {
         cfg.repo_storage_root = root.join("repos");
         cfg.git_timeout_seconds = 30;
 
-        // The fork row comes off the wire exactly as #327 pinned it.
+        // The fork row comes off the wire exactly as pinned it.
         let fork_row: serde_json::Value =
             serde_json::from_str(FORK_ROW).expect("fork fixture parses");
         Mock::given(method("GET"))
@@ -77,7 +77,7 @@ fn fork_pr_fixture_never_enqueued() {
         let client = Client::with_cache(&cfg, cache).expect("client builds");
         // The remote resolver must NEVER be called: a fork is skipped
         // at classification, before any mirror work (the whole point
-        // of the Phase-1 gate — the daemon's single-origin mirror
+        // of the gate — the daemon's single-origin mirror
         // cannot check out fork SHAs).
         let stats = poll_review_step_for_tests(
             &["owner/r".to_string()],
@@ -103,7 +103,7 @@ fn fork_pr_fixture_never_enqueued() {
 
     let (_root, _cfg, store, stats) = result;
 
-    // AC 4 (issue #324): the fork PR never reaches the worker.
+    // AC 4: the fork PR never reaches the worker.
     assert_eq!(
         stats.skipped_fork, 1,
         "the fork fixture must be skipped by the fork gate"

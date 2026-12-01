@@ -60,7 +60,7 @@ fn migrate_skip_does_not_need_lock_and_succeeds() {
     assert!(
         matches!(
             report.outcome,
-            SqliteMigrationOutcome::Migrated { entries: 1 }
+            SqliteMigrationOutcome::Migrated { entries: 1, .. }
         ),
         "expected migrated one entry, got {report:?}"
     );
@@ -106,9 +106,15 @@ fn migrate_dry_run_reports_count() {
     write_state_json(&dir, &state_body);
 
     let report = migrate_to_sqlite(&dir, true, LockPolicy::Skip, None).expect("dry run");
-    assert_eq!(
-        report.outcome,
-        SqliteMigrationOutcome::DryRun { would_migrate: 1 }
+    assert!(
+        matches!(
+            report.outcome,
+            SqliteMigrationOutcome::DryRun {
+                would_migrate: 1,
+                ..
+            }
+        ),
+        "expected dry-run of one entry, got {report:?}"
     );
     assert!(
         !dir.join(store::DB_FILENAME).exists(),
@@ -138,9 +144,12 @@ fn migrate_populated_state_creates_sqlite_store() {
     write_state_json(&dir, &state_body);
 
     let report = migrate_to_sqlite(&dir, false, LockPolicy::Skip, None).expect("migrate");
-    assert_eq!(
-        report.outcome,
-        SqliteMigrationOutcome::Migrated { entries: 2 }
+    assert!(
+        matches!(
+            report.outcome,
+            SqliteMigrationOutcome::Migrated { entries: 2, .. }
+        ),
+        "expected migrated two entries, got {report:?}"
     );
 
     assert!(

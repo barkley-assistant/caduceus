@@ -1,6 +1,6 @@
 [package]
 name = "caduceus"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 rust-version = "1.97"
 description = "Unix single-host, one-shot Rust daemon that auto-reviews PRs in an OCI sandbox and implements labeled handoff tickets with checkpointed finalization."
@@ -399,6 +399,10 @@ path = "tests/state/migrate_recover_sqlite_test.rs"
 [[test]]
 name = "migrate_to_sqlite_test"
 path = "tests/state/migrate_to_sqlite_test.rs"
+
+[[test]]
+name = "migrate_review_sidecars_test"
+path = "tests/state/migrate_review_sidecars_test.rs"
 
 [[test]]
 name = "migrate_to_sqlite_backend_test"

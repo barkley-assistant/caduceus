@@ -188,7 +188,7 @@ async fn cleanup_on_cancel_and_timeout() {
     );
 }
 
-// engine_unavailable_surfaces_structured (AC-05)
+// engine_unavailable_surfaces_structured
 
 /// Docker not running → `OciEngineUnavailable` or `OciCreateFailed`.
 #[tokio::test]
@@ -220,7 +220,7 @@ async fn engine_unavailable_surfaces_structured() {
     assert!(is_oci_error, "expected a typed OCI error; got: {err:?}");
 }
 
-// stop_kill_remove_bounded (AC-05)
+// stop_kill_remove_bounded
 
 /// Each step has the configured timeout — without Docker, the steps
 /// fail fast rather than hanging.
@@ -303,7 +303,7 @@ async fn lifecycle_wires_engine_into_state_row() {
     );
 }
 
-// crash_recovery (AC-05)
+// crash_recovery
 
 /// Simulate a durable crash residual: insert a row in
 /// `PendingReconciliation` and retain it for startup recovery.
@@ -330,7 +330,7 @@ async fn crash_recovery() {
     assert!(row.is_some(), "row must still exist");
 }
 
-// reconcile_does_not_remove_unrelated (AC-05)
+// reconcile_does_not_remove_unrelated
 
 /// Only caduceus-labelled containers are reconciled — unrelated rows
 /// are left untouched.

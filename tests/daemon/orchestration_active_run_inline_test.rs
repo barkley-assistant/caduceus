@@ -575,9 +575,7 @@ async fn seed_in_progress_with_worktree(
     (temp, store, key, guard, worktree_path)
 }
 
-// ---------------------------------------------------------------------------
-// finish_retry teardown integration tests (issue #163)
-// ---------------------------------------------------------------------------
+// finish_retry teardown integration tests
 
 #[tokio::test]
 async fn finish_retry_removes_attached_worktree_on_failure() {
@@ -674,9 +672,7 @@ async fn finish_retry_transitions_to_failed_when_budget_exhausted() {
     assert!(entry.next_attempt_at.is_none());
 }
 
-// ---------------------------------------------------------------------------
-// finish_needs_attention terminal-block tests (issue #167)
-// ---------------------------------------------------------------------------
+// finish_needs_attention terminal-block tests
 
 #[tokio::test]
 #[serial_test::serial]

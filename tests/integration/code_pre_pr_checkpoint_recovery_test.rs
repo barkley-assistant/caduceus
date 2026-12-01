@@ -1,4 +1,4 @@
-//! Acceptance tests for issue #119: code-ticket pre-PR finalization
+//! Acceptance tests: code-ticket pre-PR finalization
 //! must persist a durable queue `FinalizationCheckpoint` at every
 //! stage (`ResultValidated` / `Committed` / `Pushed`), so a crash
 //! after a commit or push resumes at the recorded stage instead of

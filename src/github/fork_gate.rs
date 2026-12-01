@@ -1,33 +1,33 @@
-//! Fork gate for PR discovery (issue #316, Phase 2 #337).
+//! Fork gate for PR discovery.
 //!
-//! Fork pull requests are **unsupported** in Phase 1 (DAR §5.1, §11.2):
+//! Fork pull requests are **unsupported** by default:
 //! discovery skips them unconditionally because the daemon's
 //! single-origin mirror cannot check out fork SHAs. This module owns
-//! the eligibility predicate and the structured skip event; #312 wires
+//! the eligibility predicate and the structured skip event and wires
 //! them into the discovery loop.
 //!
-//! Phase 2 (issue #337) adds the operator opt-in
+//! The operator opt-in
 //! `auto_review.fork_policy.allow_fork_prs` (default empty →
 //! fail-closed). The predicate AND the skip event in this module are
 //! unchanged; the *routing site* in `review_discovery.rs` consults the
 //! policy: an allowed fork's row bypasses the skip and enters the
 //! per-PR quarantine-fetch path (`RowAction::AdmitFork`), while every
-//! denied / non-opted fork keeps the exact Phase-1
-//! [`FORK_SKIP_EVENT`] byte-for-byte (DAR §11.2).
+//! denied / non-opted fork keeps the exact
+//! [`FORK_SKIP_EVENT`] byte-for-byte.
 //!
 //! The predicate is fail-closed by construction: only a *proven*
 //! same-repo row passes the gate. Every other wire shape — fork,
 //! missing head repo (deleted head branch), missing base repo —
 //! yields a non-passing verdict and, at the emit site, the
-//! [`FORK_SKIP_EVENT`] (DAR §13 registry). `classify_fork` is pure:
+//! [`FORK_SKIP_EVENT`] (registry). `classify_fork` is pure:
 //! no I/O, no logging, no panics on any wire shape.
 
 use crate::github::pr::PullRequestDetail;
 
-/// DAR §13 event name for the Phase-1 fork-gate skip.
+/// Event name for the fork-gate skip.
 pub const FORK_SKIP_EVENT: &str = "review_skipped_fork_unsupported";
 
-/// Verdict of the Phase-1 fork gate for one PR row (DAR §5.1, §11.2).
+/// Verdict of the fork gate for one PR row.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ForkStatus {
     /// `head.repo.full_name == base.repo.full_name`, both present —
@@ -46,12 +46,12 @@ pub enum ForkStatus {
 }
 
 impl ForkStatus {
-    /// Does this verdict pass the Phase-1 fork gate?
+    /// Does this verdict pass the fork gate?
     pub fn passes(&self) -> bool {
         matches!(self, ForkStatus::SameRepo)
     }
 
-    /// Head-repo identity for the skip-event payload (DAR §5.1:
+    /// Head-repo identity for the skip-event payload (
     /// "head-repo identity or null"). `Some(full_name)` whenever the
     /// head side was readable, `None` for `SameRepo` (never emitted)
     /// and `HeadRepoMissing`.
@@ -65,7 +65,7 @@ impl ForkStatus {
     }
 }
 
-/// Classify a PR row for the Phase-1 fork gate. Pure: no I/O, no
+/// Classify a PR row for the fork gate. Pure: no I/O, no
 /// logging, never panics on any wire shape. Evaluation order: head
 /// side, then base side, then exact string comparison.
 pub fn classify_fork(pr: &PullRequestDetail) -> ForkStatus {
@@ -96,7 +96,7 @@ pub fn classify_fork(pr: &PullRequestDetail) -> ForkStatus {
     }
 }
 
-/// Emit the DAR §13 fork-gate skip event: repo, PR number, head-repo
+/// Emit the fork-gate skip event: repo, PR number, head-repo
 /// identity (or `"null"`). `tracing::info!`, `target: "caduceus"`.
 pub fn emit_fork_gate_skip(repo: &str, pr_number: u64, head_repo: Option<&str>) {
     tracing::info!(

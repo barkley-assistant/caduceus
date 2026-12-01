@@ -191,6 +191,10 @@ caduceus migrate-state --from <path>|--to-sqlite [--dry-run]
 caduceus setup [--dry-run]
 ```
 
+`--to-sqlite` imports the issue queue, `state_meta.json`, and the four
+review sidecars into empty SQLite tables (non-empty review tables are
+skipped). JSON files stay on disk as backups.
+
 Hermes wrappers: `hermes caduceus setup|doctor|status|logs|cron-install|
 cron-remove` plus passthrough of `run`, `queue`, `review`, `worktree-gc`,
 `migrate-state`. Slash: `/caduceus-status`.
@@ -232,7 +236,7 @@ Never hand-edit state, claims, or transcripts.
 | Drop queue row | `queue remove OWNER/REPO#N [--dry-run]` |
 | Stuck review | `review show OWNER/REPO PR` |
 | Stale worktrees | `worktree-gc` |
-| Backend switch | `migrate-state --to-sqlite` |
+| Backend switch | `migrate-state --to-sqlite` (issue queue, meta, and review sidecars; skips non-empty review tables) |
 
 Re-adding the trigger label does **not** clear the worker retry budget.
 

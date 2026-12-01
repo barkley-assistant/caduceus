@@ -4,7 +4,7 @@
 //! mode, `.git` shadow kind and host path, state dir) that keep
 //! `resolve` pure; this module gives every executor test one place
 //! with sensible defaults so the per-case tests stay one-line
-//! adjustable (design D8).
+//! adjustable.
 //!
 //! Defaults: non-1000 worktree owner `4242:4242` (asserting dynamic
 //! identity must never assume 1000), rootful engine mode, and the

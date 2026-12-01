@@ -30,8 +30,8 @@ use crate::worker::worker_contract::{
 };
 
 /// The canonical `CADUCEUS_*` variable names every OCI **issue-path**
-/// worker receives (the frozen worker-environment contract, issue
-/// #249). Shared authority for `resolve_with_env` issue-arm assembly
+/// worker receives (the frozen worker-environment contract).
+/// Shared authority for `resolve_with_env` issue-arm assembly
 /// and for the `sandbox.pass_env` reserved-key collision check at
 /// config load. PR-path names (`CADUCEUS_WORK_TARGET`, `CADUCEUS_PR_*`)
 /// are emitted by `resolve_with_env` for PR targets but are not
@@ -247,8 +247,7 @@ pub struct FixedSecurityPolicy;
 /// `Debug` is a manual impl (not derived): `environment` is rendered
 /// as the sorted KEY list only — never the values — so a spec dumped
 /// through `Debug` (logs, panic messages, test failures) cannot leak
-/// resolved `pass_env` values or canonical content (spec R6; design
-/// D7).
+/// resolved `pass_env` values or canonical content (spec R6).
 #[derive(Clone)]
 pub struct SandboxSpec {
     name: String,
@@ -269,7 +268,7 @@ pub struct SandboxSpec {
 impl std::fmt::Debug for SandboxSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // `environment` renders as the sorted key list only; resolved
-        // values never reach `Debug` output (spec R6, design D7).
+        // values never reach `Debug` output (spec R6).
         let env_keys: Vec<&str> = self
             .environment
             .iter()
@@ -415,7 +414,7 @@ pub struct RuntimeFacts {
     pub run_id: String,
     /// [`crate::executor::WorkTarget::display()`] — `owner/repo#N` for
     /// issue runs, `owner/repo#pr/N` for PR review runs. Carried as a
-    /// display string so the OCI path is target-neutral (DAR §6.1):
+    /// display string so the OCI path is target-neutral:
     /// the `caduceus.issue_id` label, `CADUCEUS_ISSUE_ID` (issue arm),
     /// and the `oci_runs.issue_id` column all consume this value.
     pub target: String,
@@ -453,8 +452,7 @@ pub struct RuntimeFacts {
     /// `repo::review_worktree::review_worktrees_root`) for PR-review
     /// runs; `None` for issue runs. The host-path allow-list is
     /// target-aware: PR worktrees are admitted ONLY under this root
-    /// (issue worktrees keep the `workdir_base` rule) (#303, DAR
-    /// §6.3).
+    /// (issue worktrees keep the `workdir_base` rule).
     pub review_worktree_root: Option<PathBuf>,
 }
 
@@ -498,25 +496,25 @@ pub fn resolve(
     resolve_with_env(sandbox, runtime, spec, &parent_env)
 }
 
-/// Resolve the OCI review sandbox profile (DAR §6.3-6.4): the existing
+/// Resolve the OCI review sandbox profile: the existing
 /// primitive configured for a PR review run, with the review posture
 /// asserted on the resolved spec. Fails closed unless the target is a
 /// PR review run. See [`resolve_review_sandbox_with_env`] for the
 /// injected-env variant.
 ///
-/// FLAGGED DECISIONS (issue #303):
-/// - Network mode is INHERITED from `sandbox.network` — the DAR §6.4
+/// FLAGGED DECISIONS:
+/// - Network mode is INHERITED from `sandbox.network` — the
 ///   closed two-mode enum, NOT forced to `NetworkMode::None`. The
 ///   review worker shares the issue-path harness (bridge → opencode →
 ///   provider API) which needs egress; `Unrestricted` renders the
 ///   engine's default isolated bridge (NAT'd, never host), keeping the
-///   posture identical to the autofix path (DAR §11.1).
+///   posture identical to the autofix path.
 /// - The image is the single digest-pinned `sandbox.image` shared with
 ///   the issue path — no second config surface. Digest pinning is
 ///   enforced by [`ImageRef::new`].
 /// - `--cap-drop ALL` / `no-new-privileges` / `--read-only` rootfs are
 ///   renderer-unconditional; tmpfs is the exact bounded set; the
-///   workspace is hard-coded RW (DAR §6.4) — none of these are
+///   workspace is hard-coded RW — none of these are
 ///   configurable here, all are structural.
 pub fn resolve_review_sandbox(
     sandbox: &SandboxConfig,
@@ -530,11 +528,11 @@ pub fn resolve_review_sandbox(
 /// [`resolve_review_sandbox`] with an injected parent-environment map
 /// (same contract as [`resolve_with_env`]).
 ///
-/// The explicit review entry point for #339 (claim-side review
+/// The explicit review entry point for (claim-side review
 /// dispatch): fails closed on a non-PR target, then delegates to the
 /// standard resolution (whose target-aware allow-list admits only
 /// review-root worktrees for PR targets), and finally re-asserts the
-/// DAR §6.4 review posture on the resolved spec as the documented
+/// Review posture on the resolved spec as the documented
 /// tripwire.
 pub fn resolve_review_sandbox_with_env(
     sandbox: &SandboxConfig,
@@ -548,7 +546,7 @@ pub fn resolve_review_sandbox_with_env(
         ));
     }
     let resolved = resolve_with_env(sandbox, runtime, spec, parent_env)?;
-    // DAR §6.4 review posture (all structurally guaranteed by
+    // Review posture (all structurally guaranteed by
     // resolve; asserted here as the documented tripwire):
     // - read-only .git shadow whenever the host worktree has a .git
     //   entry (review worktrees always do — the gitdir pointer file);
@@ -642,7 +640,7 @@ pub fn resolve_with_env(
     check_disjoint(&worktree_norm, &shadow_norm, "worktree", "git_shadow_host")?;
     check_disjoint(&output_norm, &shadow_norm, "output_dir", "git_shadow_host")?;
 
-    // 3. Host-path allow-list — target-aware (#303, DAR §6.3):
+    // 3. Host-path allow-list — target-aware:
     //    - Issue runs: the worktree lives under `workdir_base`
     //      (unchanged, byte-identical behaviour).
     //    - PR review runs: the worktree lives under the
@@ -742,11 +740,11 @@ pub fn resolve_with_env(
     //     networking is structurally unrepresentable either way.
     let network = NetworkMode::from(sandbox.network);
 
-    // 10. Environment — exactly three sources (frozen contract,
-    //     issue #249): the resolved `sandbox.pass_env` entries, the
+    // 10. Environment — exactly three sources (frozen contract):
+    // the resolved `sandbox.pass_env` entries, the
     //     canonical `CADUCEUS_*` set, and the two compat values.
     //     Stored as a sorted map so the env-file byte layout is
-    //     deterministic (design D5).
+    //     deterministic.
     //
     //     `pass_env` resolution (spec R4, FROZEN v1): each entry is
     //     an EXACT daemon-environment variable name. PRESENT ⇒ its
@@ -794,7 +792,7 @@ pub fn resolve_with_env(
 
     //     The canonical `CADUCEUS_*` set carries CONTAINER-side path
     //     values so host paths never leak into the container
-    //     environment (issue #243). Value formatting mirrors the
+    //     environment. Value formatting mirrors the
     //     canonical layer of `worker_contract::sanitized_env`; only
     //     `CADUCEUS_WORKTREE_PATH` and `CADUCEUS_RESULT_PATH` are
     //     substituted for their container paths — every other
@@ -813,9 +811,9 @@ pub fn resolve_with_env(
     //     Issue arm: the historical 10-name canonical contract
     //     byte-for-byte (including the OCI-only compat
     //     `CADUCEUS_ISSUE_ID`); PR arm: the `pr` mode marker plus
-    //     the four `CADUCEUS_PR_*` values (DAR §6.1). The
+    //     the four `CADUCEUS_PR_*` values. The
     //     `caduceus.issue_id` *label* carries the target identity on
-    //     both arms (D5).
+    //     both arms.
     let canonical: Vec<(String, String)> = match &spec.target {
         crate::executor::WorkTarget::Issue(issue) => {
             let labels_json = serde_json::to_string(&issue.labels)
@@ -1052,7 +1050,7 @@ fn validate_mount_policy(spec: &SandboxSpec) -> CaduceusResult<()> {
     Ok(())
 }
 
-/// Reject host-escalation surfaces on a resolved spec (issue #245):
+/// Reject host-escalation surfaces on a resolved spec:
 ///
 /// - any host-backed mount (workspace, output, `.git` shadow) whose
 ///   `host_path` or `container_path` file name is an engine/runtime

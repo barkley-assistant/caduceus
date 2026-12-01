@@ -194,7 +194,7 @@ def test_run_passthrough_uses_long_timeout(
 ) -> None:
     """A tick supervises workers for minutes — never the 15s default.
 
-    Regression shape for issue #389: a naive mirror of the queue parser
+    Regression shape: a naive mirror of the queue parser
     would reuse SUBPROCESS_TIMEOUT_SECONDS (15s) and SIGKILL a live
     tick mid-worker (worker_timeout_seconds defaults to 3600).
     """

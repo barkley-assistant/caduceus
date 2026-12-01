@@ -1,5 +1,4 @@
-//! Regression test for the dual-writer transcript race (#134, part of
-//! #94).
+//! Regression test for the dual-writer transcript race (part of).
 //!
 //! Both the supervisor (`main.rs` `run_supervisor_mode`) and the daemon
 //! (`dispatch::run_supervisor`) opened the same run transcript with
@@ -46,7 +45,7 @@ fn worker_command(args: &[&str]) -> Vec<String> {
 /// BOTH markers in the transcript after the full daemon -> supervisor
 /// -> worker handshake. Before the fix, the daemon's second
 /// `truncate(true)` open of the same path could discard the worker's
-/// stdout bytes. Regression for #134.
+/// stdout bytes. Regression for.
 #[tokio::test]
 async fn transcript_keeps_worker_output_after_daemon_handshake() {
     let dir = tempdir("owner");

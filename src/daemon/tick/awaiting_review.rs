@@ -136,7 +136,7 @@ pub(crate) async fn poll_repo(
     store: &StateStore,
 ) -> CaduceusResult<Outcome304> {
     let repos: Vec<String> = vec![slug.to_string()];
-    // Investigation polling was removed in N+1 (issue #331): only the
+    // Investigation polling was removed in v2.0.0: only the
     // code label feeds the queue now.
     let polled = poll_code(client, cfg, &repos).await?;
     enqueue_summaries(store, &polled.summaries, cfg.dry_run)?;
@@ -191,7 +191,7 @@ fn terminal_error_details(err: &CaduceusError) -> Option<(&'static str, &str)> {
     }
 }
 
-/// Which quiet-skip route a review error takes (issue #339, DAR §8.1
+/// Which quiet-skip route a review error takes (
 /// fourth route). These conditions are NOT NeedsAttention and do NOT
 /// burn the retry budget: they are self-resolving (the successor SHA
 /// is admitted by the next poll) or permanently moot (the PR is
@@ -200,15 +200,15 @@ fn terminal_error_details(err: &CaduceusError) -> Option<(&'static str, &str)> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum QuietSkipKind {
     /// Head SHA unavailable at mirror fetch (force-push + GC) —
-    /// `review_skipped_head_sha_unavailable` (DAR §13).
+    /// `review_skipped_head_sha_unavailable`.
     HeadShaUnavailable,
     /// PR 404 / closed-unmerged between admission and claim —
-    /// builder-chosen `review_skipped_pr_gone` event (DAR §13 does
+    /// builder-chosen `review_skipped_pr_gone` event (does
     /// not name it; the reason distinguishes the two).
     PrGone { reason: String },
 }
 
-/// Classify an error into the DAR §8.1 fourth route, or `None` when
+/// Classify an error into the fourth route, or `None` when
 /// the error is not a quiet-skip condition. Typed-variant match only
 /// — never message text.
 pub(crate) fn quiet_skip_kind(err: &CaduceusError) -> Option<QuietSkipKind> {
@@ -227,11 +227,11 @@ pub(crate) async fn handle_infra_or_retry(
     err: &CaduceusError,
     class: FailureClass,
 ) -> CaduceusResult<TickOutcome> {
-    // Fourth route (issue #339): quiet skip BEFORE the three-route
+    // Fourth route: quiet skip BEFORE the three-route
     // fan-out. `HeadShaUnavailable` (force-push + GC) and `ReviewGone`
     // (PR 404 / closed-unmerged) are self-resolving or moot review
     // conditions — the successor SHA is admitted by the next poll
-    // (DAR §8.1). Not NeedsAttention; not retry-budget-consuming.
+    //. Not NeedsAttention; not retry-budget-consuming.
     if quiet_skip_kind(err).is_some() {
         let _ = guard.finish_skip(&err.to_string()).await;
         return Ok(TickOutcome::Processed);
@@ -329,7 +329,7 @@ pub(crate) fn finish_tick_outcome(
     let _ = _meta;
     // The rate-limit observation is the input to the next tick's
     // `CadenceGate::precheck` and must be persisted *before* the tick
-    // returns (D14, issue #312). The PR step folds its step-level rate
+    // returns (D14). The PR step folds its step-level rate
     // limit into exactly this `last_error` slot, so extract the
     // observation here exactly as `finish_tick_failure` does — the
     // behavior change is strictly "observation now persisted instead

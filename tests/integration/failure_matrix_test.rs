@@ -14,7 +14,7 @@
 //! state tests (AC-03, AC-09, AC-15) call library APIs directly;
 //! binary-spawn tests run the real `caduceus` binary against a
 //! hermetic Wiremock + tempdir harness. AC-10 re-uses the
-//! canonical isolation-escape tests via `#[path]`; AC-11/12/13
+//! canonical isolation-escape tests via `#[path]`; /12/13
 //! are thin Rust exit-code checks that delegate deep contract
 //! coverage to `tests/hermes_plugin_test.py`.
 //!
@@ -334,9 +334,7 @@ async fn test_github_5xx_network_loss_no_duplicate_effects() {
     assert_eq!(mutations, 0, "no remote mutations during a 5xx failure");
 }
 
-// ===========================================================================
-// Section 2 — OCI and SQLite failures (AC-03, AC-04)
-// ===========================================================================
+// Section 2 — OCI and SQLite failures (AC-03)
 
 /// 7.2-AC-03 — Prove OCI engine loss and orphan reconciliation at
 /// every lifecycle crash point.
@@ -392,7 +390,7 @@ async fn test_oci_engine_loss_at_each_crash_stage() {
     );
 }
 
-/// 7.2-AC-04 — Prove SQLite full and I/O failures preserve valid
+/// — Prove SQLite full and I/O failures preserve valid
 /// state and recoverable checkpoints.
 ///
 /// GIVEN a corrupted `state_meta.json`, WHEN the daemon attempts
@@ -431,11 +429,9 @@ fn test_sqlite_full_and_io_failures_preserve_state() {
     );
 }
 
-// ===========================================================================
-// Section 3 — Hermes + Git + Finalization (AC-05, AC-06, AC-07)
-// ===========================================================================
+// Section 3 — Hermes + Git + Finalization
 
-/// 7.2-AC-05 — Prove Hermes startup and shutdown failures drain
+/// — Prove Hermes startup and shutdown failures drain
 /// or preserve owned work safely.
 ///
 /// GIVEN a Hermes worker with in-flight tasks, WHEN the daemon
@@ -507,7 +503,7 @@ async fn test_hermes_startup_shutdown_drain() {
     );
 }
 
-/// 7.2-AC-06 — Prove Git process, path, authentication, and
+/// — Prove Git process, path, authentication, and
 /// storage failures remain bounded and secret-free.
 ///
 /// GIVEN a git operation that fails (push collision, auth),
@@ -562,7 +558,7 @@ async fn test_git_failures_bounded_secret_free() {
     );
 }
 
-/// 7.2-AC-07 — Prove unavailable finalization lookups remain
+/// — Prove unavailable finalization lookups remain
 /// pending and conflicting remote markers transition to
 /// `NeedsAttention`.
 ///
@@ -621,7 +617,7 @@ fn test_finalization_unavailable_lookup_remains_pending() {
     );
 
     // Conflicting markers transition the generation to
-    // NeedsAttention (per CONTRACTS.md FINAL-001).
+    // NeedsAttention (per CONTRACTS.md).
     let transitioned = store.route_to_needs_attention(&key, "conflicting marker");
     assert!(
         transitioned.is_ok(),
@@ -636,11 +632,9 @@ fn test_finalization_unavailable_lookup_remains_pending() {
     );
 }
 
-// ===========================================================================
-// Section 4 — Migration and Concurrency (AC-08, AC-09)
-// ===========================================================================
+// Section 4 — Migration and Concurrency (AC-09)
 
-/// 7.2-AC-08 — Prove migration, recovery, retention, and
+/// — Prove migration, recovery, retention, and
 /// configuration cutover rollback at their documented crash
 /// points.
 ///
@@ -739,16 +733,14 @@ async fn test_concurrency_fencing_circuit_injected_clock() {
     );
 }
 
-// ===========================================================================
-// Section 5 — Isolation + Cron + Gateway (AC-10, AC-11, AC-12, AC-13)
-// ===========================================================================
+// Section 5 — Isolation + Cron + Gateway (AC-10, AC-12, AC-13)
 
 /// 7.2-AC-10 — Prove the OCI Git-less, secret, mount, network,
 /// resource, and image-policy boundaries.
 ///
 /// The canonical coverage lives in the live certification suite
 /// `tests/executor/oci_isolation_live_test.rs`, driven by the CI
-/// `oci-live-certification` job (issue #252) — see the checklist
+/// `oci-live-certification` job — see the checklist
 /// mapping in `tests/executor/certification_mapping_test.rs`. The
 /// argv-prototype stubs this test used to re-export were deleted as
 /// vacuous-green; the typed `resolve`/`render` pipeline remains the
@@ -770,7 +762,7 @@ fn test_oci_isolation_boundaries() {
     // escape vectors. We do NOT duplicate them here.
 }
 
-/// 7.2-AC-11 — Prove an unavailable Hermes `cronjob` tool returns
+/// — Prove an unavailable Hermes `cronjob` tool returns
 /// host capability failure with no wrapper or registration
 /// mutation.
 ///

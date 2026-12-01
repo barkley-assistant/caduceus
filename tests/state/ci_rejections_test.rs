@@ -1,4 +1,4 @@
-//! CI-rejection store round-trip (issue #435).
+//! CI-rejection store round-trip.
 
 use caduceus::review::RepositoryId;
 use caduceus::state::review::{

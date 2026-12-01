@@ -102,7 +102,7 @@ fn prompt_branches_are_visible_and_restricted() {
 
 #[test]
 fn prompt_renders_code_contract_in_n_plus_1() {
-    // N+1 (issue #331): investigation prompts were removed; every
+    // V2.0.0: investigation prompts were removed; every
     // ticket renders the code contract regardless of the retained
     // ticket-type variant passed in.
     let p = build_prompt(
@@ -337,8 +337,8 @@ fn prompt_lists_exact_worker_result_fields() {
         "commit_message",
         "pull_request_title",
         "artifacts",
-        // `investigation` is NOT in the schema (removed in N+1,
-        // issue #331); the field survives on the struct only for
+        // `investigation` is NOT in the schema (removed in v2.0.0);
+        // the field survives on the struct only for
         // parse compat and must not be advertised to workers.
     ] {
         assert!(
@@ -363,7 +363,7 @@ fn prompt_includes_code_contract_for_any_retained_ticket_type() {
     )
     .expect("build");
     // The label renders verbatim (parse compat) but the body is the
-    // code contract; the investigation branch was removed in N+1.
+    // code contract; the investigation branch was removed in v2.0.0.
     assert!(p.contains("Ticket type: **investigation**"));
     assert!(p.contains("This is a code-change ticket"));
 }

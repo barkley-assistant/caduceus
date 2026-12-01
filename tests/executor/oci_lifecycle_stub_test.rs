@@ -1,5 +1,5 @@
 //! Lifecycle wait-cancellation and bounded diagnostic-capture tests
-//! driven by a stub OCI engine (issue #245, tasks 11.1 / 11.3).
+//! driven by a stub OCI engine (tasks 11.1 / 11.3).
 //!
 //! The lifecycle invokes the engine binary by name (`docker`), so
 //! these tests prepend a stub-script directory to `PATH` and drive

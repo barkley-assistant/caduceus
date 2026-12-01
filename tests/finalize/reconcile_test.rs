@@ -1,4 +1,4 @@
-//! Reconcile-helper tests (issue #396).
+//! Reconcile-helper tests.
 //!
 //! The ETag-cached GitHub client answers an unchanged GET with
 //! HTTP 304 plus the byte-identical cached body. The reconcile

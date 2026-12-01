@@ -37,7 +37,7 @@ use crate::worker::worker_contract::WORKER_RESULT_FILE;
 pub struct OciExecutor {
     cfg: Config,
     /// Host disk-pressure watchdog: refuses new dispatch and
-    /// terminates in-flight work on breach (issue #245).
+    /// terminates in-flight work on breach.
     disk: Arc<DiskPressureGuard>,
     readiness_options: readiness::ProbeOptions,
 }
@@ -75,7 +75,7 @@ impl Executor for OciExecutor {
         Box::pin(async move {
             // 0. Disk-pressure gate: refuse new OCI dispatch while the host
             //    watchdog is breached before any readiness probe or other
-            //    per-run side effect (issue #245).
+            //    per-run side effect.
             self.disk.try_acquire_oci()?;
 
             // 1. Live readiness gate: no cached doctor result is consulted.
@@ -115,11 +115,11 @@ impl Executor for OciExecutor {
             // 6. Write the assembled environment (canonical + compat +
             //    resolved `pass_env` from `spec.environment`) to the
             //    daemon-private, randomly named, mode-0600 env file
-            //    under `state_dir/oci-runs/<run_id>` (issue #249). Its
+            //    under `state_dir/oci-runs/<run_id>`. Its
             //    path is the ONLY env surface that reaches argv: the
             //    renderer emits one `--env-file` token and zero `-e`
             //    tokens. A creation failure fails the run pre-create —
-            //    there is no `-e` fallback (design D4/D5). The
+            //    there is no `-e` fallback (design D4). The
             //    lifecycle owns the deletion guard and drops it
             //    immediately after `create` returns.
             let engine = self.cfg.sandbox().engine;
@@ -151,10 +151,10 @@ impl Executor for OciExecutor {
             // 8. Run the lifecycle with the rendered argv. The run's
             //    lifecycle token is linked with the watchdog token so
             //    a disk-pressure breach terminates in-flight work via
-            //    the existing stop path (issue #245). The adapter
+            //    the existing stop path. The adapter
             //    carries the target-neutral display identity
             //    (`WorkTarget::display()`) — issue runs
-            //    `owner/repo#N`, PR runs `owner/repo#pr/N` (DAR §6.1).
+            //    `owner/repo#N`, PR runs `owner/repo#pr/N`.
             let issue_id = spec.target.display();
             let adapter = oci_lifecycle::OciAdapter::new(
                 engine,

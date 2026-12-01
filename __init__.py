@@ -1,4 +1,4 @@
-"""Caduceus v2.0.0 — Hermes plugin adapter (stdlib-only).
+"""Caduceus v2.1.0 — Hermes plugin adapter (stdlib-only).
 
 This module is the Hermes-facing surface for Caduceus. It exposes a single
 ``register(ctx)`` entry point. Importing this module is intentionally
@@ -309,7 +309,7 @@ def register(ctx: Any) -> None:
     )
     ctx.register_cli_command(
         name=PLUGIN_NAME,
-        help="Caduceus v2.0.0 lifecycle, cron, and daemon subcommands.",
+        help="Caduceus v2.1.0 lifecycle, cron, and daemon subcommands.",
         setup_fn=_register_caduceus_cli,
         handler_fn=_caduceus_cli_command,
         description=(
@@ -1372,8 +1372,26 @@ def _doctor_check_hermes_home() -> _DoctorFinding:
     )
 
 
+def _probe_oci_engine(
+    binary: str, args: list[str]
+) -> "subprocess.CompletedProcess[str]":
+    """Run a read-only OCI engine ``info`` probe.
+
+    Module-level seam so doctor tests can stub the host without touching
+    the real Docker/Podman binaries. Uses ``text=True`` so callers always
+    see ``str`` stdout.
+    """
+    return subprocess.run(
+        [binary] + list(args),
+        capture_output=True,
+        text=True,
+        timeout=SUBPROCESS_TIMEOUT_SECONDS,
+        check=False,
+    )
+
+
 def _doctor_check_oci_identity() -> _DoctorFinding:
-    """Check that the OCI engine identity configuration is supported (issue #244).
+    """Check that the OCI engine identity configuration is supported.
 
     Mirrors the daemon's pre-flight probe decision (the Rust-side
     ``engine_probe``): Docker's ``{{.SecurityOptions}}`` or Podman's
@@ -1400,11 +1418,7 @@ def _doctor_check_oci_identity() -> _DoctorFinding:
     ]
     for binary, args in probes:
         try:
-            proc = subprocess.run(
-                [binary] + args,
-                capture_output=True,
-                timeout=SUBPROCESS_TIMEOUT_SECONDS,
-            )
+            proc = _probe_oci_engine(binary, args)
         except (OSError, subprocess.TimeoutExpired):
             # Binary missing or engine hung — try the other engine before
             # deciding.
@@ -1412,7 +1426,7 @@ def _doctor_check_oci_identity() -> _DoctorFinding:
         if proc.returncode != 0:
             # Engine installed but not usable/reachable — try the other.
             continue
-        stdout = proc.stdout.decode("utf-8", "replace").strip()
+        stdout = (proc.stdout or "").strip()
         if binary == "podman":
             if stdout == "true":
                 return _DoctorFinding(

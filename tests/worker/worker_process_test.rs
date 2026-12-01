@@ -374,8 +374,8 @@ fn supervisor_hidden_command_must_be_first_arg() {
 #[test]
 fn supervisor_handles_missing_required_argument() {
     // This test also serves as the position-1 dispatch guard for the
-    // hidden `__worker-supervisor` token (defect 5 of #94 / issue
-    // #129): the token must be matched as argv[1]. Missing --worktree
+    // hidden `__worker-supervisor` token (defect 5):
+    // the token must be matched as argv[1]. Missing --worktree
     // means supervisor mode was entered; if a future refactor broke
     // position-1 dispatch, this test would either exit 0 (clap
     // handled --transcript etc.) or fail with a different error.

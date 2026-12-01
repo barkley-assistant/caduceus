@@ -394,7 +394,7 @@ enum Outcome {
 /// child's output exceeds the pipe buffer (~64 KiB on Linux): the
 /// child blocks on write while the parent blocks on `try_wait`
 /// returning `None` — the oversized-review-diff finding surfaced by
-/// issue #339. Draining concurrently also lets the timeout/cancel
+///. Draining concurrently also lets the timeout/cancel
 /// paths reap promptly (kill closes the write ends → readers EOF).
 async fn await_git_child(
     mut child: tokio::process::Child,

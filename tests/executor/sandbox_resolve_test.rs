@@ -244,7 +244,7 @@ fn resolves_canonical_container_paths() {
     assert!(!out.read_only, "output is RW");
 }
 
-/// (g) pass_env filtering — FROZEN v1 semantics (issue #249): a
+/// (g) pass_env filtering — FROZEN v1 semantics: a
 /// name PRESENT in the daemon process environment is included; a
 /// name ABSENT fails the run with a typed error naming the variable
 /// (never warn-and-skip). The full resolution matrix lives in
@@ -332,7 +332,7 @@ fn resolves_full_canonical_environment_with_container_paths() {
     let resolved = resolve(cfg.sandbox(), &runtime, &spec_input).expect("must resolve");
     let env = resolved.environment();
 
-    // Canonical 11 + compat HOME/TMPDIR, sorted by key (issue #249).
+    // Canonical 11 + compat HOME/TMPDIR, sorted by key.
     let expected: &[(&str, String)] = &[
         (
             "CADUCEUS_BRANCH_NAME",
@@ -496,9 +496,7 @@ fn tmpfs_sizes_from_resources() {
     assert_eq!(spec.tmpfs()[1].size_mb, 96);
 }
 
-// ---------------------------------------------------------------------------
-// .git shadow selection (design D5)
-// ---------------------------------------------------------------------------
+// .git shadow selection
 
 /// Pure `select_git_shadow`: File and Dir both yield the read-only
 /// mount of the shadow at `/workspace/.git`; Absent yields `None`.
@@ -545,9 +543,7 @@ fn resolve_wires_git_shadow_per_kind() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Writable-surface invariant (design D7)
-// ---------------------------------------------------------------------------
+// Writable-surface invariant
 
 /// The resolved writable host-backed set is exactly
 /// `{/workspace, /output}`, the tmpfs set is exactly
@@ -654,9 +650,7 @@ fn engine_mode_fact_flows_into_identity() {
     assert_eq!(spec.identity().userns, None);
 }
 
-// ---------------------------------------------------------------------------
-// Host-escalation deny (design D2, issue #245)
-// ---------------------------------------------------------------------------
+// Host-escalation deny (design D2)
 
 /// (a) A host-backed mount whose host path is named `docker.sock` /
 /// `podman.sock` is rejected at resolution time, before any container
@@ -737,9 +731,7 @@ fn escalation_validator_is_reachable_through_resolve() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// PR-target resolution (DAR §6.1, D5)
-// ---------------------------------------------------------------------------
+// PR-target resolution
 
 /// A PR review target mirroring the D2 env contract: `pr` mode marker
 /// plus the four `CADUCEUS_PR_*` values, container-side worktree and
@@ -750,7 +742,7 @@ fn escalation_validator_is_reachable_through_resolve() {
 fn pr_target_resolves_to_pr_contract_environment_and_display_label() {
     let (cfg, issue_worktree) = base();
     // PR-review worktrees live under the canonical review root (the
-    // target-aware allow-list, #303).
+    // target-aware allow-list).
     let review_root =
         caduceus::repo::review_worktree::review_worktrees_root(&cfg.repo_storage_root);
     let worktree = review_root.join("owner").join("repo").join("run-pr-9");
@@ -829,7 +821,7 @@ fn pr_target_resolves_to_pr_contract_environment_and_display_label() {
         );
     }
 
-    // The label carries the display identity (D5) — same
+    // The label carries the display identity — same
     // `caduceus.issue_id` key, PR display value.
     assert_eq!(
         resolved.labels(),
