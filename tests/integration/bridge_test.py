@@ -672,6 +672,9 @@ class TestSubprocessEndToEnd:
         env = _build_env(tmp_path)
         bin_dir = tmp_path / "bin4"
         bin_dir.mkdir()
+        pid_file = tmp_path / "sleep-pid"
+        if pid_file.exists():
+            pid_file.unlink()
         sleep_program = tmp_path / "sleep_harness.py"
         sleep_program.write_text(
             textwrap.dedent(
@@ -708,7 +711,7 @@ class TestSubprocessEndToEnd:
                 import sys
                 sys.path.insert(0, {str(tmp_path)!r})
                 import sleep_harness
-                sys.argv = ["opencode", "/tmp/caduceus-sleep-pid"]
+                sys.argv = ["opencode", {str(pid_file)!r}]
                 sys.exit(sleep_harness.main())
                 """
             ).strip(),
@@ -727,7 +730,6 @@ class TestSubprocessEndToEnd:
             stderr=subprocess.PIPE,
             start_new_session=True,
         )
-        pid_file = Path("/tmp/caduceus-sleep-pid")
         for _ in range(80):
             if pid_file.exists():
                 break
