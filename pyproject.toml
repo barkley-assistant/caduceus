@@ -13,6 +13,7 @@ test = [
 
 [tool.uv]
 package = false
+default-groups = ["test"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
