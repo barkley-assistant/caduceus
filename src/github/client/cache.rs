@@ -141,7 +141,7 @@ fn write_cache_file(path: &Path, state: &CacheState) -> CaduceusResult<()> {
     let tmp = parent.join(format!(
         ".{}.{}.tmp",
         HTTP_CACHE_FILENAME,
-        ulid::Ulid::new()
+        ulid::Ulid::generate()
     ));
     {
         let mut file = std::fs::OpenOptions::new()
@@ -212,7 +212,8 @@ pub(crate) fn inert_cache() -> HttpCache {
     static CACHE: OnceLock<HttpCache> = OnceLock::new();
     CACHE
         .get_or_init(|| {
-            let dir = std::env::temp_dir().join(format!("caduceus-inert-{}", ulid::Ulid::new()));
+            let dir =
+                std::env::temp_dir().join(format!("caduceus-inert-{}", ulid::Ulid::generate()));
             HttpCache::open(&dir).expect("inert cache builds")
         })
         .clone_state()

@@ -19,6 +19,11 @@ updates:
           - "nix"
           - "serde_yaml"
           - "chrono"
+          - "ulid"
+          - "thiserror"
+          - "sha2"
+          - "which"
+          - "serial_test"
 
   - package-ecosystem: github-actions
     directory: /

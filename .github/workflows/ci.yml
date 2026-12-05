@@ -10,17 +10,17 @@
 # validate_plan.py from the v1.0 controller tools. Artifacts
 # are retained for 14 days.
 #
-# Required-check names:
-# - ci / rust-stable
-# - ci / python
-# - ci / planning
-# - ci / oci-live-certification
+# Required-check names (job names as reported by Actions):
+# - rust-stable
+# - clippy
+# - cargo-audit
+# - python
+# - oci-reference-image
+# - oci-live-certification
+# - check (commit-policy)
 #
-# Optional (not currently required):
-# - ci / cargo-audit
-#
-# These names appear in the branch-protection settings; do not
-# rename them without coordinating the branch-protection update.
+# These names appear in the repository ruleset; do not rename them
+# without coordinating the ruleset update.
 name: ci
 
 on:
@@ -154,22 +154,12 @@ jobs:
         with:
           tool: cargo-audit
       - name: audit Cargo.lock
-        # Ignore unreachable quinn* advisories: reqwest http3 is not
-        # enabled, so cargo tree -i quinn is empty, but the crates
-        # remain in Cargo.lock as optional deps of reqwest.
         # Ignore unmaintained chrono / unsafe-libyaml (via serde_yaml)
-        # until those crates are migrated off.
+        # until those crates are migrated off. Quinn advisories are
+        # patched in Cargo.lock even though reqwest http3 is off.
         run: |
           set -euo pipefail
           cargo audit \
-            --ignore RUSTSEC-2026-0338 \
-            --ignore RUSTSEC-2026-0339 \
-            --ignore RUSTSEC-2026-0340 \
-            --ignore RUSTSEC-2026-0341 \
-            --ignore RUSTSEC-2026-0342 \
-            --ignore RUSTSEC-2026-0523 \
-            --ignore RUSTSEC-2026-0524 \
-            --ignore RUSTSEC-2026-0538 \
             --ignore RUSTSEC-2026-0543 \
             --ignore RUSTSEC-2024-0449
 
