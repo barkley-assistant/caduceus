@@ -6,8 +6,19 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Project home and published worker image are `jrpbuilds`.** Install
+  paths, docs, and the release workflow use `jrpbuilds/caduceus`. New
+  version tags publish `ghcr.io/jrpbuilds/caduceus-worker-reference`
+  (`X.Y.Z` and `latest`). Digests already published stay on their
+  existing registry path. The README version badge follows the latest
+  GitHub release.
+
 ### Security
 
+- **Vulnerability reports go to `jrp.builds@proton.me`** with "Caduceus"
+  in the subject line. See `SECURITY.md`.
 - **RustSec lockfile bumps** for transitive advisories: `h2` 0.4.21
   (RUSTSEC-2026-0258), `webpki-roots` 1.0.12 /
   `rustls-webpki` 0.103.17 (RUSTSEC-2026-0381 / 0382), `url` 2.5.9
@@ -773,9 +784,9 @@ authentication, JSON state, dry runs, investigation tickets, and Hermes Agent.
 
 - Did not publish a security contact or disclosure policy.
 
-[Unreleased]: https://github.com/barkley-assistant/caduceus/compare/v2.1.0...HEAD
-[2.1.0]: https://github.com/barkley-assistant/caduceus/compare/v2.0.0...v2.1.0
-[2.0.0]: https://github.com/barkley-assistant/caduceus/releases/tag/v2.0.0
+[Unreleased]: https://github.com/jrpbuilds/caduceus/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/jrpbuilds/caduceus/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/jrpbuilds/caduceus/releases/tag/v2.0.0
 <!-- 1.0.0 was finalized in-tree on 2026-08-08 and never published as a Git tag. -->
-[1.0.0]: https://github.com/barkley-assistant/caduceus/blob/main/CHANGELOG.md#100---2026-08-08
-[0.1.0]: https://github.com/barkley-assistant/caduceus/blob/main/CHANGELOG.md#010---2026-07-15
+[1.0.0]: https://github.com/jrpbuilds/caduceus/blob/main/CHANGELOG.md#100---2026-08-08
+[0.1.0]: https://github.com/jrpbuilds/caduceus/blob/main/CHANGELOG.md#010---2026-07-15

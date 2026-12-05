@@ -243,7 +243,7 @@ Re-adding the trigger label does **not** clear the worker retry budget.
 ## Lifecycle (Hermes)
 
 ```bash
-hermes plugins install barkley-assistant/caduceus --enable
+hermes plugins install jrpbuilds/caduceus --enable
 hermes caduceus setup
 hermes caduceus cron-install
 # later

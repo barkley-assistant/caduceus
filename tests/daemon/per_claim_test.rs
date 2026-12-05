@@ -3,7 +3,7 @@
 //! non-zero exit code.
 //!
 //! Acceptance checks (LOOP-01..04): see
-//! https://github.com/barkley-assistant/caduceus/issues/118
+//! https://github.com/jrpbuilds/caduceus/issues/118
 //!
 //! The tests spawn the real `caduceus` binary against a
 //! wiremock GitHub surface and a disposable `git daemon` origin

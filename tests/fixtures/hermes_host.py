@@ -51,7 +51,7 @@ class HermesHostFixture:
                 self._hermes_bin,
                 "plugins",
                 "install",
-                "barkley-assistant/caduceus",
+                "jrpbuilds/caduceus",
                 "--enable",
             ],
             "install-plugin",

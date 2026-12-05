@@ -131,7 +131,7 @@ fn legacy_state_with_queued_and_failed_entries_imports_to_current_schema() {
     let legacy = LegacyStateV0 {
         entries: vec![
             LegacyEntryV0 {
-                repo: "barkleyassistant/sandbox".to_string(),
+                repo: "jrpbuilds/sandbox".to_string(),
                 number: 7,
                 status: "queued".to_string(),
                 last_error: None,
@@ -139,7 +139,7 @@ fn legacy_state_with_queued_and_failed_entries_imports_to_current_schema() {
                 updated_at: Some("2026-07-10T12:00:00Z".to_string()),
             },
             LegacyEntryV0 {
-                repo: "barkleyassistant/sandbox".to_string(),
+                repo: "jrpbuilds/sandbox".to_string(),
                 number: 9,
                 status: "failed".to_string(),
                 last_error: Some("build error: missing module foo".to_string()),
@@ -156,12 +156,12 @@ fn legacy_state_with_queued_and_failed_entries_imports_to_current_schema() {
 
     let snap = open_state(&state_dir.join("state.json"));
     assert_eq!(snap.entries.len(), 2);
-    let key7 = IssueKey::parse("barkleyassistant/sandbox#7").unwrap();
+    let key7 = IssueKey::parse("jrpbuilds/sandbox#7").unwrap();
     let e7 = snap.entry(&key7).expect("entry 7 present");
     assert_eq!(e7.phase, Phase::Queued);
     assert_eq!(e7.attempts, 0);
     assert!(e7.last_error.is_none());
-    let key9 = IssueKey::parse("barkleyassistant/sandbox#9").unwrap();
+    let key9 = IssueKey::parse("jrpbuilds/sandbox#9").unwrap();
     let e9 = snap.entry(&key9).expect("entry 9 present");
     assert_eq!(e9.phase, Phase::Failed);
     assert_eq!(e9.attempts, 3);
@@ -178,7 +178,7 @@ fn dry_run_does_not_touch_state_file() {
     let from = dir.path().join("legacy.json");
     let legacy = LegacyStateV0 {
         entries: vec![LegacyEntryV0 {
-            repo: "barkleyassistant/sandbox".to_string(),
+            repo: "jrpbuilds/sandbox".to_string(),
             number: 1,
             status: "queued".to_string(),
             last_error: None,
@@ -201,7 +201,7 @@ fn malformed_legacy_input_does_not_overwrite_existing_state() {
     let state_dir = state_dir_setup(&dir);
     // Pre-seed a valid v1 state under the daemon's path.
     let store = StateStore::open(&state_dir).expect("open store");
-    let key = IssueKey::parse("barkleyassistant/sandbox#1").unwrap();
+    let key = IssueKey::parse("jrpbuilds/sandbox#1").unwrap();
     store
         .enqueue(&key, caduceus::queue::TicketType::Code, false)
         .expect("enqueue seed");
@@ -227,7 +227,7 @@ fn duplicate_legacy_entries_are_reported_and_skipped() {
     let legacy = LegacyStateV0 {
         entries: vec![
             LegacyEntryV0 {
-                repo: "barkleyassistant/sandbox".to_string(),
+                repo: "jrpbuilds/sandbox".to_string(),
                 number: 4,
                 status: "queued".to_string(),
                 last_error: None,
@@ -235,7 +235,7 @@ fn duplicate_legacy_entries_are_reported_and_skipped() {
                 updated_at: None,
             },
             LegacyEntryV0 {
-                repo: "barkleyassistant/sandbox".to_string(),
+                repo: "jrpbuilds/sandbox".to_string(),
                 number: 4,
                 status: "queued".to_string(),
                 last_error: None,
@@ -259,7 +259,7 @@ fn already_current_state_is_idempotent_no_op() {
     let state_dir = state_dir_setup(&dir);
     // Pre-seed a v1 state file.
     let mut state = QueueState::empty();
-    let key = IssueKey::parse("barkleyassistant/sandbox#5").unwrap();
+    let key = IssueKey::parse("jrpbuilds/sandbox#5").unwrap();
     state.entries.insert(
         key.display_key(),
         caduceus::queue::QueueEntry {
@@ -300,7 +300,7 @@ fn migration_is_atomic_and_leaves_a_backup() {
     let from = dir.path().join("legacy.json");
     let legacy = LegacyStateV0 {
         entries: vec![LegacyEntryV0 {
-            repo: "barkleyassistant/sandbox".to_string(),
+            repo: "jrpbuilds/sandbox".to_string(),
             number: 12,
             status: "queued".to_string(),
             last_error: None,
@@ -338,7 +338,7 @@ fn recovery_validates_supplied_file_under_daemon_lock_and_clears_marker() {
     // Build a valid repaired file in a separate location.
     let repaired = dir.path().join("repaired.json");
     let mut state = QueueState::empty();
-    let key = IssueKey::parse("barkleyassistant/sandbox#42").unwrap();
+    let key = IssueKey::parse("jrpbuilds/sandbox#42").unwrap();
     state.entries.insert(
         key.display_key(),
         caduceus::queue::QueueEntry {
@@ -430,7 +430,7 @@ fn recovery_refuses_when_corrupt_original_cannot_be_archived() {
 
     let repaired = dir.path().join("repaired.json");
     let mut state = QueueState::empty();
-    let key = IssueKey::parse("barkleyassistant/sandbox#99").unwrap();
+    let key = IssueKey::parse("jrpbuilds/sandbox#99").unwrap();
     state.entries.insert(
         key.display_key(),
         caduceus::queue::QueueEntry {

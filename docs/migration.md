@@ -1,7 +1,8 @@
 # Migration Guide
 
-Operator upgrades into Caduceus 2.0.0 (Auto Review + code tickets only;
-Investigation removed). Soft-wrap prose at ~80 characters.
+Operator guide for the v2.0.0 Investigation removal (Auto Review and code
+tickets only). Later 2.x releases do not repeat this migration. Soft-wrap
+prose at ~80 characters.
 
 ## Label standardisation
 

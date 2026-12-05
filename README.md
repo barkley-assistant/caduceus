@@ -5,10 +5,10 @@
 <p align="center"><em>Your agent does the thinking. Caduceus does the paperwork.</em></p>
 
 <p align="center">
-  <a href="https://github.com/barkley-assistant/caduceus/releases"><img alt="Version" src="https://img.shields.io/badge/version-2.1.0-7C3AED"></a>
+  <a href="https://github.com/jrpbuilds/caduceus/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/jrpbuilds/caduceus?color=7C3AED&label=version"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
-  <a href="https://github.com/barkley-assistant/caduceus/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/barkley-assistant/caduceus/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/barkley-assistant/caduceus/wiki"><img alt="Docs" src="https://img.shields.io/badge/docs-wiki-2ea44f"></a>
+  <a href="https://github.com/jrpbuilds/caduceus/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jrpbuilds/caduceus/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/jrpbuilds/caduceus/wiki"><img alt="Docs" src="https://img.shields.io/badge/docs-wiki-2ea44f"></a>
 </p>
 
 > A Hermes plugin that auto-reviews pull requests in an OCI sandbox and
@@ -39,7 +39,7 @@ Reviews and PRs are for a human to act on.
 Requires **Hermes Agent v0.22.x or newer**.
 
 ```bash
-hermes plugins install barkley-assistant/caduceus --enable
+hermes plugins install jrpbuilds/caduceus --enable
 hermes caduceus setup                 # build + seed your bridge
 hermes caduceus cron-install          # 2-min no-agent job
 hermes caduceus status                # verify
@@ -62,12 +62,12 @@ hermes plugins remove caduceus        # state/bridge/config survive
 Same daemon; you lose the skill, slash command, and cron helpers.
 
 ```bash
-git clone https://github.com/barkley-assistant/caduceus
+git clone https://github.com/jrpbuilds/caduceus
 cd caduceus
 cargo build --release --locked
 install -m 0755 target/release/caduceus ~/.local/bin/caduceus
 # config: ~/.config/caduceus/config.yaml under `caduceus:`
-# schema: https://github.com/barkley-assistant/caduceus/wiki/Configuration
+# schema: https://github.com/jrpbuilds/caduceus/wiki/Configuration
 ```
 
 Standalone installs **must** set `worker_command` explicitly. The Hermes plugin
@@ -103,7 +103,7 @@ without a digest-pinned `sandbox.image`. Check with `caduceus doctor`.
 
 Details:
 [docs/certification/oci-certification.md](docs/certification/oci-certification.md),
-[wiki Configuration](https://github.com/barkley-assistant/caduceus/wiki/Configuration).
+[wiki Configuration](https://github.com/jrpbuilds/caduceus/wiki/Configuration).
 
 ## 60-second orientation
 
@@ -130,7 +130,7 @@ Details:
 ## Keys you need
 
 Full schema:
-[wiki Configuration](https://github.com/barkley-assistant/caduceus/wiki/Configuration).
+[wiki Configuration](https://github.com/jrpbuilds/caduceus/wiki/Configuration).
 Unknown keys fail config load (`deny_unknown_fields`).
 
 - `watched_repos` — `owner/repo` list. Each needs a local clone under
@@ -168,16 +168,16 @@ Flags, exits, and `hermes caduceus` wrappers: [docs/cli.md](docs/cli.md).
 
 ## Operator manual (wiki)
 
-- [Home](https://github.com/barkley-assistant/caduceus/wiki/Home)
-- [Installation](https://github.com/barkley-assistant/caduceus/wiki/Installation)
-- [Configuration](https://github.com/barkley-assistant/caduceus/wiki/Configuration)
-- [Auto Review](https://github.com/barkley-assistant/caduceus/wiki/Auto-Review)
+- [Home](https://github.com/jrpbuilds/caduceus/wiki/Home)
+- [Installation](https://github.com/jrpbuilds/caduceus/wiki/Installation)
+- [Configuration](https://github.com/jrpbuilds/caduceus/wiki/Configuration)
+- [Auto Review](https://github.com/jrpbuilds/caduceus/wiki/Auto-Review)
   — also [docs/auto-review.md](docs/auto-review.md)
-- [The Bridge](https://github.com/barkley-assistant/caduceus/wiki/The-Bridge)
-- [State Recovery](https://github.com/barkley-assistant/caduceus/wiki/State-Recovery)
-- [Troubleshooting](https://github.com/barkley-assistant/caduceus/wiki/Troubleshooting)
-- [FAQ](https://github.com/barkley-assistant/caduceus/wiki/FAQ)
-- [Migration](https://github.com/barkley-assistant/caduceus/wiki/Migration) —
+- [The Bridge](https://github.com/jrpbuilds/caduceus/wiki/The-Bridge)
+- [State Recovery](https://github.com/jrpbuilds/caduceus/wiki/State-Recovery)
+- [Troubleshooting](https://github.com/jrpbuilds/caduceus/wiki/Troubleshooting)
+- [FAQ](https://github.com/jrpbuilds/caduceus/wiki/FAQ)
+- [Migration](https://github.com/jrpbuilds/caduceus/wiki/Migration) —
   also [docs/migration.md](docs/migration.md)
 - [CLI reference](docs/cli.md) (in-repo)
 
@@ -194,7 +194,7 @@ Worker transcripts: `<state_dir>/runs/<run_id>.log` (stdout+stderr, capped by
 - Worktrees: `worktree-gc`.
 
 Playbook:
-[State Recovery](https://github.com/barkley-assistant/caduceus/wiki/State-Recovery).
+[State Recovery](https://github.com/jrpbuilds/caduceus/wiki/State-Recovery).
 
 ## What it is not
 

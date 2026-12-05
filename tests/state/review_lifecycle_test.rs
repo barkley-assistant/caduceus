@@ -31,7 +31,7 @@ use std::path::Path;
 
 fn sample_key() -> IssueKey {
     IssueKey {
-        owner: "BarkleyAssistant".to_string(),
+        owner: "Jrpbuilds".to_string(),
         repo: "sandbox".to_string(),
         number: 100,
     }

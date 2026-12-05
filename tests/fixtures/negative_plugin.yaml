@@ -5,7 +5,7 @@ manifest_version: 1
 name: caduceus
 version: 0.1.0
 description: Legacy fixture.
-author: barkley-assistant
+author: jrpbuilds
 kind: standalone
 provides_tools: []
 provides_hooks: []

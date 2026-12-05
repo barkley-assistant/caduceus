@@ -17,7 +17,7 @@ These requirements apply to human and automated contributors.
 
 - Never edit daemon state, claim files, or transcripts directly. Use the
   commands in the [State-Recovery wiki
-  page](https://github.com/barkley-assistant/caduceus/wiki/State-Recovery).
+  page](https://github.com/jrpbuilds/caduceus/wiki/State-Recovery).
 - Never commit operator-generated prompt files or directories.
 - Do not add `todo!()`, `unimplemented!()`, or new `unsafe` production code.
 

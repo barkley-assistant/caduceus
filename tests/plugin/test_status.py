@@ -492,7 +492,7 @@ def test_format_status_review_worker_not_idle(adapter) -> None:
         phases=_phases(),
         review_phases=_review_phases(in_progress=1),
         live_workers=[
-            _worker(issue="barkley-assistant/caduceus#pr/432", run_id="01M56XZEF55H02V3")
+            _worker(issue="jrpbuilds/caduceus#pr/432", run_id="01M56XZEF55H02V3")
         ],
     )
     result = adapter._format_status_for_chat(payload)
@@ -502,7 +502,7 @@ def test_format_status_review_worker_not_idle(adapter) -> None:
     assert "Working" in result
     assert "Queue empty" in result
     assert "Reviews:" in result
-    assert "barkley-assistant/caduceus#432" in result
+    assert "jrpbuilds/caduceus#432" in result
     assert "#pr/" not in result
     assert "fresh" in result
     assert "tick in flight" in result or "in flight" in result

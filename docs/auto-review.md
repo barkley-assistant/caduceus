@@ -8,7 +8,7 @@ as the PR evolves.
 
 Module map and tick placement:
 [docs/architecture/auto-review.md](architecture/auto-review.md). Wiki mirror:
-[Auto Review](https://github.com/barkley-assistant/caduceus/wiki/Auto-Review).
+[Auto Review](https://github.com/jrpbuilds/caduceus/wiki/Auto-Review).
 
 ## What Auto Review does
 

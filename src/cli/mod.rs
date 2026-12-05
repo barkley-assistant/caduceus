@@ -32,7 +32,7 @@ static GIT_AUTHOR_WARNED: AtomicBool = AtomicBool::new(false);
 /// and status schemas version independently.
 const QUEUE_SCHEMA_VERSION: &str = "queue/1.0";
 
-/// Caduceus v2.1.0: one-shot tick daemon — OCI auto-review plus labeled
+/// One-shot tick daemon — OCI auto-review plus labeled
 /// ticket implementation. (Investigation finalization was removed in
 /// v2.0.0; see docs/release-notes.md.)
 #[derive(Debug, Parser)]
@@ -1070,7 +1070,7 @@ fn resolve_config_path_for_write() -> Option<std::path::PathBuf> {
 /// idempotent: a second invocation with the same input
 /// against an unchanged live state is a no-op. See
 /// "The migrate-state Subcommand" in
-/// https://github.com/barkley-assistant/caduceus/wiki/State-Recovery for
+/// https://github.com/jrpbuilds/caduceus/wiki/State-Recovery for
 /// the rollout, rollback, and recovery procedures.
 fn run_migrate_state(from: &std::path::Path, dry_run: bool) -> CaduceusResult<()> {
     let config = match std::env::var_os("CADUCEUS_CONFIG") {

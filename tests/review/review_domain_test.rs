@@ -26,7 +26,7 @@ use serde_json::json;
 
 fn sample_repository() -> RepositoryId {
     RepositoryId {
-        owner: "barkley-assistant".to_string(),
+        owner: "jrpbuilds".to_string(),
         repo: "caduceus".to_string(),
     }
 }
@@ -67,7 +67,7 @@ fn result_with_findings(findings: Vec<Finding>) -> ReviewResult {
 
 fn sample_state_json() -> serde_json::Value {
     json!({
-        "repository": {"owner": "barkley-assistant", "repo": "caduceus"},
+        "repository": {"owner": "jrpbuilds", "repo": "caduceus"},
         "pull_request": 42,
         "last_reviewed_head_sha": null,
         "last_verdict": null,
@@ -90,10 +90,10 @@ fn sample_state_json() -> serde_json::Value {
 fn repository_id_round_trip_and_full_name() {
     let repo = sample_repository();
     let json = serde_json::to_string(&repo).unwrap();
-    assert_eq!(json, r#"{"owner":"barkley-assistant","repo":"caduceus"}"#);
+    assert_eq!(json, r#"{"owner":"jrpbuilds","repo":"caduceus"}"#);
     let back: RepositoryId = serde_json::from_str(&json).unwrap();
     assert_eq!(back, repo);
-    assert_eq!(repo.full_name(), "barkley-assistant/caduceus");
+    assert_eq!(repo.full_name(), "jrpbuilds/caduceus");
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn review_target_round_trip_pins_wire_shape() {
     assert_eq!(
         json,
         concat!(
-            r#"{"repository":{"owner":"barkley-assistant","repo":"caduceus"},"#,
+            r#"{"repository":{"owner":"jrpbuilds","repo":"caduceus"},"#,
             r#""pull_request":42,"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","#,
             r#""base_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","#,
             r#""base_ref":"main","#,

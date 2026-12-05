@@ -813,13 +813,13 @@ def _pr_review_env(worktree: Path, hermes_home: Path) -> dict:
             {
                 "pull_request": {
                     "number": 7,
-                    "repo": "barkley-assistant/caduceus",
+                    "repo": "jrpbuilds/caduceus",
                     "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                     "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
                 }
             }
         ),
-        "CADUCEUS_PR_REPO": "barkley-assistant/caduceus",
+        "CADUCEUS_PR_REPO": "jrpbuilds/caduceus",
         "CADUCEUS_PR_NUMBER": "7",
         "CADUCEUS_PR_BASE_SHA": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "CADUCEUS_PR_HEAD_SHA": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -1300,7 +1300,7 @@ class TestPrMode:
         ctx = bridge_module._build_ctx(env)
         assert ctx.issue is None
         assert ctx.pr is not None
-        assert ctx.pr.repo == "barkley-assistant/caduceus"
+        assert ctx.pr.repo == "jrpbuilds/caduceus"
         assert ctx.pr.number == 7
         assert ctx.pr.base_sha == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         assert ctx.pr.head_sha == "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

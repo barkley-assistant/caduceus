@@ -283,7 +283,7 @@ fn stale_v6_is_rejected_not_migrated() {
     // structured operator-instruction block added by D3.
     assert!(text.contains("stale schema v6"), "got: {text}");
     assert!(
-        text.contains("https://github.com/barkley-assistant/caduceus/wiki/State-Recovery"),
+        text.contains("https://github.com/jrpbuilds/caduceus/wiki/State-Recovery"),
         "got: {text}"
     );
     harness::assert_sqlite_version(&path, STALE_SCHEMA_VERSION);
@@ -598,7 +598,7 @@ fn v7_store_opens_through_v9_despite_late_review_tables() {
 
 #[test]
 fn guidance_wording_carries_wiki_and_direction() {
-    const WIKI: &str = "https://github.com/barkley-assistant/caduceus/wiki/State-Recovery";
+    const WIKI: &str = "https://github.com/jrpbuilds/caduceus/wiki/State-Recovery";
     let newer = store_version_guidance(true);
     assert!(newer.contains(WIKI), "got: {newer}");
     assert!(newer.contains("NEWER"), "got: {newer}");

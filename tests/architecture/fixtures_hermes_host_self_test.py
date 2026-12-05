@@ -80,7 +80,7 @@ def test_fixture_install_plugin_without_binary(tmp_path: Path) -> None:
     )
     record = fixture.install_plugin()
     assert isinstance(record, EvidenceRecord)
-    assert "plugins install barkley-assistant/caduceus --enable" in record.command
+    assert "plugins install jrpbuilds/caduceus --enable" in record.command
     assert record.exit_code == 127
     assert record.category == "lifecycle"
     assert fixture.evidence == [record]

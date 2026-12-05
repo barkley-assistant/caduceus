@@ -17,7 +17,7 @@ use fixtures::tempdir;
 
 fn sample_key() -> IssueKey {
     IssueKey {
-        owner: "BarkleyAssistant".to_string(),
+        owner: "Jrpbuilds".to_string(),
         repo: "sandbox".to_string(),
         number: 42,
     }
@@ -54,8 +54,8 @@ fn sample_state() -> QueueState {
 
 #[test]
 fn issue_key_parse_accepts_canonical_form() {
-    let key = IssueKey::parse("BarkleyAssistant/sandbox#42").expect("valid");
-    assert_eq!(key.owner, "BarkleyAssistant");
+    let key = IssueKey::parse("Jrpbuilds/sandbox#42").expect("valid");
+    assert_eq!(key.owner, "Jrpbuilds");
     assert_eq!(key.repo, "sandbox");
     assert_eq!(key.number, 42);
 }
@@ -168,12 +168,9 @@ fn queue_state_display_key_is_lowercase_in_serialized_form() {
     let state = sample_state();
     let rendered = serialize_queue_state(&state).expect("serialize");
     // The map key in the JSON must be lowercase.
+    assert!(rendered.contains("jrpbuilds/sandbox#42"), "got: {rendered}");
     assert!(
-        rendered.contains("barkleyassistant/sandbox#42"),
-        "got: {rendered}"
-    );
-    assert!(
-        !rendered.contains("BarkleyAssistant/sandbox#42"),
+        !rendered.contains("Jrpbuilds/sandbox#42"),
         "got: {rendered}"
     );
 }
@@ -300,9 +297,8 @@ fn queue_state_with_version_zero_is_rejected() {
 fn queue_state_rejects_mismatched_map_key() {
     // Build a JSON document where the map key is uppercase but the
     // entry key is the canonical lowercase form.
-    let entry_json = r#"{"key":{"owner":"BarkleyAssistant","repo":"sandbox","number":42},"phase":"queued","ticket_type":"code","attempts":0,"last_error":null,"last_run_id":null,"next_attempt_at":null,"finalization":null,"queued_at":"2026-07-13T14:00:00Z","updated_at":"2026-07-13T14:00:00Z","generation":1}"#;
-    let bad =
-        format!(r#"{{"version":2,"entries":{{"BarkleyAssistant/sandbox#42":{entry_json}}}}}"#);
+    let entry_json = r#"{"key":{"owner":"Jrpbuilds","repo":"sandbox","number":42},"phase":"queued","ticket_type":"code","attempts":0,"last_error":null,"last_run_id":null,"next_attempt_at":null,"finalization":null,"queued_at":"2026-07-13T14:00:00Z","updated_at":"2026-07-13T14:00:00Z","generation":1}"#;
+    let bad = format!(r#"{{"version":2,"entries":{{"Jrpbuilds/sandbox#42":{entry_json}}}}}"#);
     let err = parse_queue_state(&bad).expect_err("map key mismatch");
     let msg = format!("{err:?}");
     assert!(msg.contains("StateCorrupt"), "got: {msg}");
@@ -323,9 +319,9 @@ fn queue_state_empty_is_constructable() {
 
 #[test]
 fn queue_state_entry_lookup_is_case_insensitive_via_display_key() {
-    let state = sample_state(); // uses BarkleyAssistant/sandbox
-    let lc = IssueKey::parse("barkleyassistant/sandbox#42").expect("valid");
-    let canonical = IssueKey::parse("BarkleyAssistant/sandbox#42").expect("valid");
+    let state = sample_state(); // uses Jrpbuilds/sandbox
+    let lc = IssueKey::parse("jrpbuilds/sandbox#42").expect("valid");
+    let canonical = IssueKey::parse("Jrpbuilds/sandbox#42").expect("valid");
     assert!(state.entry(&lc).is_some());
     assert!(state.entry(&canonical).is_some());
 }
