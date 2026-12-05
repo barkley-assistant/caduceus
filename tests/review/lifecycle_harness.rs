@@ -297,6 +297,8 @@ impl LifecycleHarness {
             fork_policy: None,
             publication_mode: PublicationMode::Update,
             require_ci_pass: false,
+            cancel_if_merged: true,
+            merge_poll_interval_seconds: 30,
         });
         cfg.state_backend = backend.state_backend().to_string();
         cfg.repo_storage_root = root.join("repos");

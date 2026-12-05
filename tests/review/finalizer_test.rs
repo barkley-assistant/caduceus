@@ -922,6 +922,8 @@ fn new_comment_cfg(mut cfg: Config) -> Config {
         fork_policy: None,
         publication_mode: PublicationMode::NewComment,
         require_ci_pass: false,
+        cancel_if_merged: true,
+        merge_poll_interval_seconds: 30,
     });
     cfg
 }
