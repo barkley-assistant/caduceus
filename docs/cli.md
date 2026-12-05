@@ -132,11 +132,11 @@ taken and state is never written. `--json` emits the `review/1.0` envelope with
 `counts` and the full per-row field set — repo, PR, base SHA, head SHA, merge
 base, review state, run id, review generation, execution attempts, execution
 status, verdict, last error, reviewed-at, publication state, publication attempt
-count, next publication attempt. `execution status` is a derived presentation
-field (parsed from the latest same-generation history row's durable
-`ReviewResult.status`), not a stored column; `verdict` holds the outcome. On a
-corrupt review store the JSON path emits `diagnostic: "corrupt_review_state"`
-with a non-zero exit.
+count, next publication attempt, last publish error. `execution status` is a
+derived presentation field (parsed from the latest same-generation history
+row's durable `ReviewResult.status`), not a stored column; `verdict` holds the
+outcome. On a corrupt review store the JSON path emits
+`diagnostic: "corrupt_review_state"` with a non-zero exit.
 
 ## review list [--json]
 
@@ -149,12 +149,13 @@ queue: no entries`.
 
 Print full detail for one pull request plus its run history: the queue entry
 joined with the per-`(repo, pr)` state row (verdict, reviewed-at, publication
-fields) and every history row (run id, head SHA, generation, completed time,
-parsed status/verdict/summary). History `result_json` documents are parsed
-defensively: current schema versions surface their parsed fields; older versions
-surface the raw document with a `parse_error` and are never back-migrated. A
-missing entry errors on the human path and emits a `"no_entry"` diagnostic
-(non-zero exit) with `--json`.
+fields including `last_publish_error`) and every history row (run id, head SHA,
+generation, completed time, parsed status/verdict/summary). A quiet merge skip
+surfaces as `last_publish_error: merged` on a `Done` row. History
+`result_json` documents are parsed defensively: current schema versions surface
+their parsed fields; older versions surface the raw document with a
+`parse_error` and are never back-migrated. A missing entry errors on the human
+path and emits a `"no_entry"` diagnostic (non-zero exit) with `--json`.
 
 Review CLI field semantics and sticky-comment behaviour are covered in
 [docs/auto-review.md](auto-review.md); module map in

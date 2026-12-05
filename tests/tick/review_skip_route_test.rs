@@ -7,7 +7,7 @@
 //!
 //! - `HeadShaUnavailable` → quiet skip (Skipped, attempts unchanged,
 //!   `review_skipped_head_sha_unavailable` event);
-//! - `ReviewGone` (`pr_not_found` / `closed_unmerged`) → quiet skip
+//! - `ReviewGone` (`pr_not_found` / `closed_unmerged` / `merged`) → quiet skip
 //!   (`review_skipped_pr_gone`);
 //! - `ReviewSourceMutation` → Terminal NeedsAttention (attempts
 //!   unchanged, no retry);
@@ -175,6 +175,34 @@ async fn review_gone_closed_unmerged_is_quiet_skip() {
     let entry = queue_entry(&store);
     assert_eq!(entry.phase, ReviewPhase::Skipped);
     assert_eq!(entry.attempts, 0);
+}
+
+#[tokio::test]
+async fn review_gone_merged_is_quiet_skip() {
+    let state_dir = tempdir("review-skip-merged");
+    let cfg = cfg(&state_dir);
+    let (store, mut guard) = seed_review_guard(&state_dir);
+
+    let err = CaduceusError::ReviewGone {
+        reason: "merged".to_string(),
+    };
+    let class = classify_error(&err);
+    let outcome = handle_review_infra_or_retry_for_tests(cfg, &mut guard, &err, class)
+        .await
+        .expect("dispatch");
+    assert_eq!(outcome, TickOutcome::Processed);
+
+    let entry = queue_entry(&store);
+    assert_eq!(entry.phase, ReviewPhase::Skipped);
+    assert_eq!(entry.attempts, 0);
+    assert!(
+        entry
+            .last_error
+            .as_deref()
+            .unwrap_or_default()
+            .contains("merged"),
+        "skip reason must carry merged"
+    );
 }
 
 // ---------------------------------------------------------------------------

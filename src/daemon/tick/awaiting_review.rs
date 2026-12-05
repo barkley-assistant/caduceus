@@ -202,9 +202,9 @@ pub(crate) enum QuietSkipKind {
     /// Head SHA unavailable at mirror fetch (force-push + GC) —
     /// `review_skipped_head_sha_unavailable`.
     HeadShaUnavailable,
-    /// PR 404 / closed-unmerged between admission and claim —
-    /// builder-chosen `review_skipped_pr_gone` event (does
-    /// not name it; the reason distinguishes the two).
+    /// PR 404 / closed-unmerged / merged between admission and
+    /// claim — builder-chosen `review_skipped_pr_gone` event (does
+    /// not name it; the reason distinguishes the cases).
     PrGone { reason: String },
 }
 
@@ -229,9 +229,9 @@ pub(crate) async fn handle_infra_or_retry(
 ) -> CaduceusResult<TickOutcome> {
     // Fourth route: quiet skip BEFORE the three-route
     // fan-out. `HeadShaUnavailable` (force-push + GC) and `ReviewGone`
-    // (PR 404 / closed-unmerged) are self-resolving or moot review
-    // conditions — the successor SHA is admitted by the next poll
-    //. Not NeedsAttention; not retry-budget-consuming.
+    // (PR 404 / closed-unmerged / merged) are self-resolving or moot
+    // review conditions — the successor SHA is admitted by the next
+    // poll. Not NeedsAttention; not retry-budget-consuming.
     if quiet_skip_kind(err).is_some() {
         let _ = guard.finish_skip(&err.to_string()).await;
         return Ok(TickOutcome::Processed);

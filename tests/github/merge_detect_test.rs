@@ -11,7 +11,10 @@
 //!   body still maps to `Merged` / `ClosedWithoutMerge`.
 
 use caduceus::config::Config;
-use caduceus::github::{poll_pr_merge_status, Client, HttpCache, MergeStatus};
+use caduceus::github::{
+    poll_pr_merge_status, poll_pr_merge_status_with_accept, Client, HttpCache, MergeStatus,
+    MERGE_WATCH_ACCEPT,
+};
 use wiremock::matchers::{header, method, path};
 use wiremock::{Match, Mock, Request, ResponseTemplate};
 
@@ -141,4 +144,56 @@ async fn conditional_304_replay_preserves_closed_unmerged_state() {
         .await
         .expect("304 replay of a closed PR must not fail (issue #385)");
     assert_eq!(second, MergeStatus::ClosedWithoutMerge);
+}
+
+#[tokio::test]
+async fn watcher_accept_does_not_poison_finalizer_etag_cache() {
+    // Two Accept headers → two cache keys on the same Client cache.
+    // A watcher poll that caches an open body must not make the
+    // finalizer's later poll 304-replay that stale open body.
+    let gh = MockGitHub::start().await;
+    let client = mock_client(&gh);
+
+    Mock::given(method("GET"))
+        .and(path(PR_PATH))
+        .and(header("accept", MERGE_WATCH_ACCEPT))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("etag", "\"watch-open\"")
+                .set_body_string(r#"{"merged": false, "state": "open"}"#),
+        )
+        .expect(1)
+        .mount(gh.server())
+        .await;
+
+    let watch =
+        poll_pr_merge_status_with_accept(&client, OWNER, REPO, PR_NUMBER, MERGE_WATCH_ACCEPT)
+            .await
+            .expect("watcher poll");
+    assert_eq!(watch, MergeStatus::StillOpen);
+
+    Mock::given(method("GET"))
+        .and(path(PR_PATH))
+        .and(header("accept", "application/vnd.github+json"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("etag", "\"fin-merged\"")
+                .set_body_string(
+                    r#"{"merged": true, "state": "closed", "merge_commit_sha": "deadbeef"}"#,
+                ),
+        )
+        .expect(1)
+        .mount(gh.server())
+        .await;
+
+    let fin = poll_pr_merge_status(&client, OWNER, REPO, PR_NUMBER)
+        .await
+        .expect("finalizer poll");
+    assert_eq!(
+        fin,
+        MergeStatus::Merged {
+            merge_commit_sha: "deadbeef".to_string()
+        },
+        "finalizer must see the merged body, not a 304 replay of the watcher open body"
+    );
 }

@@ -475,6 +475,7 @@ fn list_json_emits_full_rows_for_every_entry() {
                 "publication_state",
                 "publication_attempt_count",
                 "next_publication_attempt",
+                "last_publish_error",
             ] {
                 assert!(row.get(field).is_some(), "missing {field} in {row}");
             }

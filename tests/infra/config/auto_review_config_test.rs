@@ -228,7 +228,9 @@ fn merge_poll_interval_seconds_explicit_value_wins() {
     ))
     .expect("config loads");
     assert_eq!(
-        cfg.auto_review().expect("block").merge_poll_interval_seconds,
+        cfg.auto_review()
+            .expect("block")
+            .merge_poll_interval_seconds,
         15
     );
 }

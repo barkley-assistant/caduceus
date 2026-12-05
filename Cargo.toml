@@ -831,6 +831,10 @@ name = "review_claim_dispatch_test"
 path = "tests/tick/review_claim_dispatch_test.rs"
 
 [[test]]
+name = "merge_watch_test"
+path = "tests/tick/merge_watch_test.rs"
+
+[[test]]
 name = "review_drain_test"
 path = "tests/tick/review_drain_test.rs"
 

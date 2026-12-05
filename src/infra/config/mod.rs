@@ -998,9 +998,7 @@ impl Config {
                 .merge_poll_interval_seconds
                 .unwrap_or(DEFAULT_MERGE_POLL_INTERVAL_SECONDS);
             if merge_poll_interval_seconds == 0 {
-                errors.push(
-                    "auto_review.merge_poll_interval_seconds must be > 0".to_string(),
-                );
+                errors.push("auto_review.merge_poll_interval_seconds must be > 0".to_string());
             }
             AutoReviewConfig {
                 enabled: raw_ar.enabled.unwrap_or(false),
@@ -1011,9 +1009,7 @@ impl Config {
                 // Default ON — skip red revisions.
                 require_ci_pass: raw_ar.require_ci_pass.unwrap_or(true),
                 // Default ON — cancel reviews whose PR merged.
-                cancel_if_merged: raw_ar
-                    .cancel_if_merged
-                    .unwrap_or(DEFAULT_CANCEL_IF_MERGED),
+                cancel_if_merged: raw_ar.cancel_if_merged.unwrap_or(DEFAULT_CANCEL_IF_MERGED),
                 merge_poll_interval_seconds,
             }
         });

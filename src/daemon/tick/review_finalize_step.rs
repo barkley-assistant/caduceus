@@ -26,7 +26,7 @@ pub struct PublicationStats {
     pub published: u32,
     /// Stale-generation suppressions.
     pub suppressed: u32,
-    /// Quiet skips (PR-404, closed-unmerged, non-success results) and
+    /// Quiet skips (PR-404, closed-unmerged, merged, non-success results) and
     /// pre-state guard passes (already-final, retry-not-due,
     /// concurrent-CAS loss, no state).
     pub skipped: u32,
@@ -48,7 +48,8 @@ fn fold_outcome(stats: &mut PublicationStats, outcome: FinalizeOutcome) {
         | FinalizeOutcome::SkipRetryNotDue
         | FinalizeOutcome::SkipConcurrent
         | FinalizeOutcome::PrGone
-        | FinalizeOutcome::SkippedClosedUnmerged => stats.skipped += 1,
+        | FinalizeOutcome::SkippedClosedUnmerged
+        | FinalizeOutcome::SkippedMerged => stats.skipped += 1,
     }
 }
 

@@ -57,6 +57,10 @@ From [`src/daemon/tick/mod.rs`](../../src/daemon/tick/mod.rs):
 - **Forks:** fail-closed unless base repo is in
   `auto_review.fork_policy.allow_fork_prs`; allowed forks use a throwaway
   quarantine clone.
+- **Merge after admission:** with `cancel_if_merged` (default on), a merge is a
+  run-scoped cancel (child `CancellationToken` + publication backstop), never a
+  tick-wide cancel. Pre-dispatch, in-flight watcher, and finalize each guard
+  independently; `cancel_if_merged: false` keeps dispatch-run-publish.
 - **Worker never gets GitHub tokens.** Deny list is hard-coded.
 
 ## Related docs

@@ -31,17 +31,18 @@
 //! 5. Terminal save: success → `Published` (+ sticky comment id);
 //!    retryable error → `FailedRetryable` with persisted exponential
 //!    backoff (`next_publish_at`, `last_publish_error`); gone-states
-//!    B/C and suppression → finalized-without-publication (see
+//!    B/C/D and suppression → finalized-without-publication (see
 //!    Terminal classification below).
 //!
 //! # Terminal classification (plan, Option 2)
 //!
 //! The publication enum has no `Skipped`/`FailedNonRetryable` variant
 //! (deliberate — the issue's scope does not add states). Permanently
-//! unpublishable outcomes (PR-404, closed-unmerged, stale-generation,
-//! non-success result) finalize as `publication_state:= Published` —
-//! "finalization complete, nothing to show" — with the reason recorded
-//! in `last_publish_error` (`pr_not_found`, `closed_unmerged`,
+//! unpublishable outcomes (PR-404, closed-unmerged, merged under
+//! cancel-on-merge, stale-generation, non-success result) finalize as
+//! `publication_state:= Published` — "finalization complete, nothing
+//! to show" — with the reason recorded in `last_publish_error`
+//! (`pr_not_found`, `closed_unmerged`, `merged`,
 //! `suppressed_stale_generation`, `no_publishable_result`). Chosen over
 //! leaving the row at `Publishing` because the due-scan is
 //! history-driven: a `Publishing` row with no pending terminal save is
@@ -76,7 +77,7 @@
 use chrono::{DateTime, Utc};
 use tracing::info;
 
-use crate::github::merge_detect::poll_pr_merge_status;
+use crate::github::merge_detect::{poll_pr_merge_status, MergeStatus};
 use crate::github::Client;
 use crate::infra::config::{Config, PublicationMode};
 use crate::infra::error::{CaduceusError, CaduceusResult};
@@ -102,6 +103,9 @@ pub const EVENT_SUPPRESSED_STALE_GENERATION: &str =
 /// Finalizer event: PR closed without merge at finalization time —
 /// quiet skip + structured event (row C).
 pub const EVENT_SKIPPED_PR_CLOSED_UNMERGED: &str = "review_skipped_pr_closed_unmerged";
+/// Finalizer event: PR merged at finalization time under
+/// cancel-on-merge — quiet skip + structured event (row D).
+pub const EVENT_SKIPPED_PR_MERGED: &str = "review_skipped_pr_merged";
 
 fn emit_publish_started(repo: &str, pr: u64, head_sha: &str) {
     info!(
@@ -158,6 +162,18 @@ fn emit_skipped_pr_closed_unmerged(repo: &str, pr: u64, head_sha: &str) {
     );
 }
 
+fn emit_skipped_pr_merged(repo: &str, pr: u64, head_sha: &str, merge_commit_sha: Option<&str>) {
+    info!(
+        target: "caduceus",
+        event = EVENT_SKIPPED_PR_MERGED,
+        repo = repo,
+        pr = pr,
+        head_sha = head_sha,
+        merge_commit_sha = merge_commit_sha.unwrap_or(""),
+        "publication skipped: PR merged"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Terminal sentinels (Option 2 classification — see module docs)
 // ---------------------------------------------------------------------------
@@ -166,6 +182,8 @@ fn emit_skipped_pr_closed_unmerged(repo: &str, pr: u64, head_sha: &str) {
 pub const PUBLISH_ERROR_PR_NOT_FOUND: &str = "pr_not_found";
 /// `last_publish_error` sentinel: PR closed without merge (row C).
 pub const PUBLISH_ERROR_CLOSED_UNMERGED: &str = "closed_unmerged";
+/// `last_publish_error` sentinel: PR merged under cancel-on-merge (row D).
+pub const PUBLISH_ERROR_MERGED: &str = "merged";
 /// `last_publish_error` sentinel: stale-generation suppression.
 pub const PUBLISH_ERROR_SUPPRESSED_STALE: &str = "suppressed_stale_generation";
 /// `last_publish_error` sentinel: the durable result carries no
@@ -220,6 +238,8 @@ pub enum FinalizeOutcome {
     PrGone,
     /// Gone-state C: closed-unmerged — quiet skip + event.
     SkippedClosedUnmerged,
+    /// Gone-state D: merged under cancel-on-merge — quiet skip + event.
+    SkippedMerged,
     /// Publication failed; retry scheduled with persisted backoff.
     FailedRetryable {
         /// When the next publication attempt may run.
@@ -357,6 +377,10 @@ pub async fn finalize_review(
             return save_retryable(store, &mut state, due, &err, now);
         }
     };
+    let merge_commit_sha = match &pr_state {
+        MergeStatus::Merged { merge_commit_sha } => Some(merge_commit_sha.clone()),
+        _ => None,
+    };
 
     let input = RenderInput {
         review: &review,
@@ -456,6 +480,25 @@ pub async fn finalize_review(
             )?;
             Ok(FinalizeOutcome::SkippedClosedUnmerged)
         }
+        StickyOutcome::PrMerged => {
+            // Gone-state D: quiet skip + event; history and any
+            // prior sticky comment remain; verdict is recorded.
+            emit_skipped_pr_merged(
+                &repo_full,
+                due.pull_request,
+                &due.head_sha,
+                merge_commit_sha.as_deref(),
+            );
+            finalize_merged(
+                store,
+                &mut state,
+                &review,
+                &row.head_sha,
+                &row.review_run_id,
+                now,
+            )?;
+            Ok(FinalizeOutcome::SkippedMerged)
+        }
         StickyOutcome::PrMergedSuppressed | StickyOutcome::SuppressedStaleGeneration => {
             // Defensive mapping (publish itself never returns these —
             // see sticky_comment.rs); treated as the suppression.
@@ -508,6 +551,40 @@ fn finalize_published(
             );
             // The comment WAS published; report the race without
             // failing the step.
+            Ok(())
+        }
+        Err(err) => Err(err),
+    }
+}
+
+/// Terminal save for a merged-PR quiet skip: like
+/// [`finalize_without_publication`] but also records `last_verdict`
+/// so a newer generation's outcome is not shadowed by an older one.
+fn finalize_merged(
+    store: &ReviewStore,
+    state: &mut ReviewState,
+    review: &crate::review::Review,
+    head_sha: &str,
+    run_id: &str,
+    now: DateTime<Utc>,
+) -> CaduceusResult<()> {
+    state.publication_state = PublicationState::Published;
+    state.next_publish_at = None;
+    state.last_publish_error = Some(PUBLISH_ERROR_MERGED.to_string());
+    state.last_reviewed_head_sha = Some(head_sha.to_string());
+    state.last_verdict = Some(review.verdict);
+    state.last_reviewed_at = Some(now);
+    state.last_run_id = Some(run_id.to_string());
+    match store.save_review_state(state) {
+        Ok(()) => Ok(()),
+        Err(err @ CaduceusError::StateCorrupt { .. }) => {
+            tracing::warn!(
+                error = %err,
+                repo = state.repository.full_name(),
+                pr = state.pull_request,
+                "merged-skip finalization save lost the generation race; \
+                 the newer admission owns the state"
+            );
             Ok(())
         }
         Err(err) => Err(err),

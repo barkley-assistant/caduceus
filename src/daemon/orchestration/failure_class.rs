@@ -152,9 +152,9 @@ pub fn classify_error(err: &CaduceusError) -> FailureClass {
         // count against the worker retry budget. The skip routing
         // matches on the variant before this default.
         CaduceusError::HeadShaUnavailable { .. } => FailureClass::Infrastructure,
-        // Gone review target (PR 404 / closed-unmerged between
-        // admission and claim): self-resolving or permanently moot —
-        // the fourth route matches on the variant before this
+        // Gone review target (PR 404 / closed-unmerged / merged
+        // between admission and claim): self-resolving or permanently
+        // moot — the fourth route matches on the variant before this
         // default and skips; the class keeps it off the retry budget.
         CaduceusError::ReviewGone { .. } => FailureClass::Infrastructure,
         CaduceusError::Push { .. } => FailureClass::Infrastructure,
