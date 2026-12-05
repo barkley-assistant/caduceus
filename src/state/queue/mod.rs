@@ -42,7 +42,7 @@
 //! a daemon crash-loop. The reaper still reaps them by process liveness and
 //! age. See the [State-Recovery wiki page] for operator recovery guidance.
 //!
-//! [State-Recovery wiki page]: https://github.com/barkley-assistant/caduceus/wiki/State-Recovery
+//! [State-Recovery wiki page]: https://github.com/jrpbuilds/caduceus/wiki/State-Recovery
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

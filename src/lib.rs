@@ -1,5 +1,3 @@
-//! Caduceus v2.1.0
-//!
 //! Unix single-host, one-shot Rust daemon. This crate ships the `caduceus`
 //! binary plus its library surface. Modules expose their canonical paths;
 //! only a tightly bounded set of types is re-exported here so downstream
@@ -7,13 +5,13 @@
 //! internal module layout.
 //!
 //! The crate is organised into the subdirectories described in
-//! https://github.com/barkley-assistant/caduceus/wiki/Home: `github/`,
+//! https://github.com/jrpbuilds/caduceus/wiki/Home: `github/`,
 //! `worker/`, `state/`, `daemon/`, `worktree/`, `finalize/`, `cli/`,
 //! `infra/`. Only a tightly bounded set of types is re-exported here so
 //! downstream consumers and integration tests can reach them without
 //! depending on the internal module layout.
 //!
-//! See https://github.com/barkley-assistant/caduceus/wiki/Home and the
+//! See https://github.com/jrpbuilds/caduceus/wiki/Home and the
 //! module docstrings for the normative scope of every module in this
 //! crate.
 

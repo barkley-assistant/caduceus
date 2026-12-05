@@ -1,4 +1,4 @@
-"""Caduceus v2.1.0 — Hermes plugin adapter (stdlib-only).
+"""Caduceus — Hermes plugin adapter (stdlib-only).
 
 This module is the Hermes-facing surface for Caduceus. It exposes a single
 ``register(ctx)`` entry point. Importing this module is intentionally
@@ -309,7 +309,7 @@ def register(ctx: Any) -> None:
     )
     ctx.register_cli_command(
         name=PLUGIN_NAME,
-        help="Caduceus v2.1.0 lifecycle, cron, and daemon subcommands.",
+        help="Caduceus lifecycle, cron, and daemon subcommands.",
         setup_fn=_register_caduceus_cli,
         handler_fn=_caduceus_cli_command,
         description=(

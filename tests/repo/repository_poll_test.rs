@@ -50,11 +50,7 @@ async fn configured_bypass_skips_api_and_dedupes_case_insensitively() {
     let state_dir = tempdir("bypass");
     let (client, cfg) = configured_client(
         &state_dir,
-        &[
-            "Barkley-Assistant/RepoA",
-            "octocat/hello-world",
-            "barkley-assistant/repoa",
-        ],
+        &["Jrpbuilds/RepoA", "octocat/hello-world", "jrpbuilds/repoa"],
     );
     let repos = discover_watched_repos(&client, &cfg)
         .await
@@ -62,7 +58,7 @@ async fn configured_bypass_skips_api_and_dedupes_case_insensitively() {
     assert_eq!(
         repos,
         vec![
-            "Barkley-Assistant/RepoA".to_string(),
+            "Jrpbuilds/RepoA".to_string(),
             "octocat/hello-world".to_string(),
         ]
     );

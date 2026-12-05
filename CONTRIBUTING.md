@@ -51,7 +51,7 @@ to the actual change; the example is not a prescribed value.
 - Keep Markdown links relative.
 - Do not edit daemon state, claim files, or transcripts directly. Use the
   recovery procedures in
-  [State-Recovery](https://github.com/barkley-assistant/caduceus/wiki/State-Recovery).
+  [State-Recovery](https://github.com/jrpbuilds/caduceus/wiki/State-Recovery).
 
 ## License
 

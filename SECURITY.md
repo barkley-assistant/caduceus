@@ -3,7 +3,7 @@
 ## Reporting a Vulnerability
 
 Do not open public issues for suspected security vulnerabilities. Email
-`barkley@agentmail.to` with "Caduceus" in the subject line instead.
+`jrp.builds@proton.me` with "Caduceus" in the subject line instead.
 
 Include a clear description, affected version, reproduction steps or a minimal
 proof of concept, and the potential impact. Please say whether the report has
@@ -27,7 +27,7 @@ respective maintainers.
 
 Treat Caduceus state, claims, transcripts, configuration, and credentials as
 sensitive operational data. Follow the recovery procedures in
-[State-Recovery](https://github.com/barkley-assistant/caduceus/wiki/State-Recovery);
+[State-Recovery](https://github.com/jrpbuilds/caduceus/wiki/State-Recovery);
 do not edit daemon-owned state files directly.
 
 The public-comment filter is a security-relevant control. Report any bypass that

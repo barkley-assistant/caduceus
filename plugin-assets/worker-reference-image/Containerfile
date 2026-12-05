@@ -38,7 +38,7 @@ RUN chmod 0755 \
 
 LABEL org.opencontainers.image.title="caduceus-worker-reference" \
       org.opencontainers.image.description="Minimal contract-correct reference worker image for Caduceus OCI" \
-      org.opencontainers.image.source="https://github.com/barkley-assistant/caduceus"
+      org.opencontainers.image.source="https://github.com/jrpbuilds/caduceus"
 
 # Default command: a one-line contract summary. Nothing depends on it —
 # the executor overrides the command with arbitrary argv.

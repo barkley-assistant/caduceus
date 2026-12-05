@@ -76,7 +76,7 @@ CI builds the same image locally and runs the contract smoke in the
 `oci-reference-image` job of `.github/workflows/ci.yml`; it never
 pushes. Publication happens only from the release workflow
 (`.github/workflows/release-worker-image.yml`) on `v*` tags, which
-pushes `ghcr.io/barkley-assistant/caduceus-worker-reference:vX.Y.Z`
+pushes `ghcr.io/jrpbuilds/caduceus-worker-reference:X.Y.Z`
 and `latest` with provenance and echoes the published digest into the
 workflow summary and release notes.
 

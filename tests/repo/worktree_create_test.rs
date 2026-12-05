@@ -601,7 +601,7 @@ async fn create_reconciles_on_macos_with_symlinked_temp_dir() {
     // before printing in `git worktree list`. inspect_existing() must
     // canonicalize both map keys and probes so same-run-id replay
     // reconciles instead of tripping the foreign-collision guard.
-    // See: barkley-assistant/caduceus#60.
+    // See: jrpbuilds/caduceus#60.
     let owner = "octocat";
     let repo = "Hello-World";
     let root = tempdir("reconcile-symlinked-temp");

@@ -91,8 +91,9 @@ const HERMES_CMD_TIMEOUT: Duration = Duration::from_secs(60);
 /// cache. 240s gives a wide margin.
 const HERMES_SETUP_TIMEOUT: Duration = Duration::from_secs(240);
 
-/// Timeout for `hermes plugins enable` (fast registry update).
-const HERMES_ENABLE_TIMEOUT: Duration = Duration::from_secs(30);
+/// Timeout for `hermes plugins enable`. A quiet run is quick; a loaded
+/// host has been seen to take just over 30s, so the bound sits above that.
+const HERMES_ENABLE_TIMEOUT: Duration = Duration::from_secs(90);
 
 // ---------------------------------------------------------------------------
 // Harness: find the real `hermes` binary on PATH.
