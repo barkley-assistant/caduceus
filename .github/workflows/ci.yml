@@ -67,7 +67,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: install stable Rust
         run: |
           set -euo pipefail
@@ -124,7 +124,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: install stable Rust
         run: |
           set -euo pipefail
@@ -148,7 +148,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: install cargo-audit
         uses: taiki-e/install-action@v2
         with:
@@ -179,9 +179,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v7
         with:
           version: "0.11.x"
       - name: sync locked Python dependencies
@@ -198,7 +198,7 @@ jobs:
             tests/integration/bridge_test.py
       - name: upload pytest junit
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pytest-junit
           path: pytest-junit.xml
@@ -216,7 +216,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: build reference image locally (never pushed)
         run: |
           set -euo pipefail
@@ -421,10 +421,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: filter security-relevant paths
         id: filter
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             security:
@@ -501,7 +501,7 @@ jobs:
             -E 'binary(oci_isolation_live_test) or binary(oci_env_live_test) or binary(certification_mapping_test)'
       - name: upload diagnostics on failure
         if: failure() && steps.filter.outputs.security == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: oci-live-diagnostics
           path: |
