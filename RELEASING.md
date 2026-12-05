@@ -106,7 +106,12 @@ Record all operator-visible changes in
    section out of `CHANGELOG.md`, and publishes the GitHub
    release with those notes and artifacts. Mark it as the
    latest release only when it is the highest supported
-   non-prerelease.
+   non-prerelease. The `release-worker-image` workflow
+   (`.github/workflows/release-worker-image.yml`) runs on the
+   same tag and publishes
+   `ghcr.io/jrpbuilds/caduceus-worker-reference` (`X.Y.Z` and
+   `latest`) with provenance. The digest is appended to the
+   GitHub release notes when that release already exists.
 5. **Verify.** The published tag resolves to the reviewed
    release commit; the release notes match the changelog
    section; the tarball and checksum are attached. Download,

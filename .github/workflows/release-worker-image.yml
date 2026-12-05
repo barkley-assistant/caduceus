@@ -25,6 +25,8 @@ permissions:
 
 jobs:
   publish:
+    # Fork tag pushes must not publish into the canonical GHCR namespace.
+    if: github.repository == 'jrpbuilds/caduceus'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -54,8 +56,8 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ghcr.io/barkley-assistant/caduceus-worker-reference:${{ steps.version.outputs.version }}
-            ghcr.io/barkley-assistant/caduceus-worker-reference:latest
+            ghcr.io/${{ github.repository_owner }}/caduceus-worker-reference:${{ steps.version.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/caduceus-worker-reference:latest
           # Provenance attestation makes the publication auditable; the
           # base image itself is already pinned by its manifest digest.
           provenance: mode=max
@@ -68,8 +70,8 @@ jobs:
             echo ""
             echo "- Version: \`${{ steps.version.outputs.version }}\`"
             echo "- Digest: \`${{ steps.build.outputs.digest }}\`"
-            echo "- Tags: \`ghcr.io/barkley-assistant/caduceus-worker-reference:${{ steps.version.outputs.version }}\`, \`ghcr.io/barkley-assistant/caduceus-worker-reference:latest\`"
-            echo "- Image ref (digest-pinned): \`ghcr.io/barkley-assistant/caduceus-worker-reference:${{ steps.version.outputs.version }}@${{ steps.build.outputs.digest }}\`"
+            echo "- Tags: \`ghcr.io/${{ github.repository_owner }}/caduceus-worker-reference:${{ steps.version.outputs.version }}\`, \`ghcr.io/${{ github.repository_owner }}/caduceus-worker-reference:latest\`"
+            echo "- Image ref (digest-pinned): \`ghcr.io/${{ github.repository_owner }}/caduceus-worker-reference:${{ steps.version.outputs.version }}@${{ steps.build.outputs.digest }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Append digest to release notes (idempotent)
