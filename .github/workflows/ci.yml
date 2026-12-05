@@ -16,6 +16,9 @@
 # - ci / planning
 # - ci / oci-live-certification
 #
+# Optional (not currently required):
+# - ci / cargo-audit
+#
 # These names appear in the branch-protection settings; do not
 # rename them without coordinating the branch-protection update.
 name: ci
@@ -138,6 +141,37 @@ jobs:
           git config --global user.name "caduceus-ci"
       - name: clippy
         run: cargo clippy --locked --all-targets -- -D warnings
+
+  cargo-audit:
+    name: cargo-audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+      - name: install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: audit Cargo.lock
+        # Ignore unreachable quinn* advisories: reqwest http3 is not
+        # enabled, so cargo tree -i quinn is empty, but the crates
+        # remain in Cargo.lock as optional deps of reqwest.
+        # Ignore unmaintained chrono / unsafe-libyaml (via serde_yaml)
+        # until those crates are migrated off.
+        run: |
+          set -euo pipefail
+          cargo audit \
+            --ignore RUSTSEC-2026-0338 \
+            --ignore RUSTSEC-2026-0339 \
+            --ignore RUSTSEC-2026-0340 \
+            --ignore RUSTSEC-2026-0341 \
+            --ignore RUSTSEC-2026-0342 \
+            --ignore RUSTSEC-2026-0523 \
+            --ignore RUSTSEC-2026-0524 \
+            --ignore RUSTSEC-2026-0538 \
+            --ignore RUSTSEC-2026-0543 \
+            --ignore RUSTSEC-2024-0449
 
   python:
     name: python

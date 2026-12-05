@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- **RustSec lockfile bumps** for transitive advisories: `h2` 0.4.21
+  (RUSTSEC-2026-0258), `webpki-roots` 1.0.12 /
+  `rustls-webpki` 0.103.17 (RUSTSEC-2026-0381 / 0382), `url` 2.5.9
+  (RUSTSEC-2026-0592), `tokio` 1.54.1 (RUSTSEC-2026-0386),
+  `rustix` 1.1.6 (RUSTSEC-2026-0486).
+- **`rusqlite` bumped to 0.43** (bundled `libsqlite3-sys` 0.40) for
+  RUSTSEC-2026-0459 / CVE-2026-119375 (SQLite WAL page-cache disclosure).
+- **Dependabot version updates** and a `cargo-audit` CI job added so
+  future RustSec findings are caught in-repo.
+
 ## [2.1.0] - 2026-12-01
 
 ### Fixed
