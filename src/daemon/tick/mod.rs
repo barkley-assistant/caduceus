@@ -783,7 +783,7 @@ pub async fn tick(
         }
         // 6.1. Acquire the next eligible entry under the
         //      scheduler lock. Existing API, preserved exactly.
-        let run_id_candidate = Ulid::new().to_string();
+        let run_id_candidate = Ulid::generate().to_string();
         let store_clone = Arc::clone(&store);
         let clock_now = services.clock.now();
         let claimed = match LeaderToken::with_lock(&state_dir, || {
@@ -988,7 +988,7 @@ pub async fn tick(
             }
             // 6.5a.1. Acquire the next eligible review entry under
             //         the scheduler lock.
-            let run_id_candidate = Ulid::new().to_string();
+            let run_id_candidate = Ulid::generate().to_string();
             let store_clone = Arc::clone(&review_store);
             let clock_now = services.clock.now();
             let claimed = match LeaderToken::with_lock(&state_dir, || {

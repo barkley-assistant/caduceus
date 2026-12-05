@@ -31,16 +31,15 @@ clap = { version = "4", features = ["derive", "string", "wrap_help"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json", "registry"] }
 tracing-appender = "0.2"
-thiserror = "1"
+thiserror = "2"
 fs2 = "0.4"
-ulid = "1"
+ulid = "3"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 regex = "1"
-which = "6"
+which = "8"
 shellexpand = "3"
-sha2 = "0.10"
+sha2 = "0.11"
 hex = "0.4"
-filetime = "0.2"
 walkdir = "2"
 libc = "0.2"
 nix = { version = "0.32", default-features = false, features = ["feature", "fs", "process", "signal", "time", "user"] }
@@ -54,9 +53,8 @@ tempfile = "3"
 wiremock = "0.6"
 assert_fs = "1"
 predicates = "3"
-serial_test = "3"
+serial_test = "4"
 temp-env = "0.3"
-filetime = "0.2"
 rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
 
 [profile.release]

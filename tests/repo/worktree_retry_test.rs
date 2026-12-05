@@ -13,14 +13,14 @@
 use caduceus::config::Config;
 use caduceus::issue::IssueKey;
 use caduceus::worktree::{create as create_worktree, GitRunner, RepositoryInfo, Worktree};
-use filetime::{set_file_mtime, FileTime};
 #[path = "../fixtures/mod.rs"]
 mod fixtures;
 
 use fixtures::tempdir;
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, UNIX_EPOCH};
 
 const HAPPY_RUN_ID: &str = "01H9Z3Y4G8W2J7N5K1QXV0F8P3";
 
@@ -433,7 +433,11 @@ fn attic_sweep_removes_expired_archives_only() {
     fs::write(&fresh, b"fresh").unwrap();
 
     let long_ago = chrono::Utc::now() - chrono::Duration::days(60);
-    set_file_mtime(&old, FileTime::from_unix_time(long_ago.timestamp(), 0)).unwrap();
+    let when = UNIX_EPOCH + Duration::from_secs(long_ago.timestamp() as u64);
+    File::open(&old)
+        .expect("open for mtime")
+        .set_modified(when)
+        .expect("set mtime");
 
     let removed = tokio::runtime::Runtime::new()
         .unwrap()

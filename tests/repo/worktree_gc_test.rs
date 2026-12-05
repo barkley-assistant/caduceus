@@ -483,11 +483,17 @@ fn gc_uses_remove_for_safe_unregistration() {
 }
 
 fn set_mtime_offset(path: &Path, days: i64, seconds_offset: i64) {
+    use std::fs::File;
+    use std::time::{Duration, UNIX_EPOCH};
     let target =
         Utc::now() - chrono::Duration::days(days) + chrono::Duration::seconds(seconds_offset);
-    let ft =
-        filetime::FileTime::from_unix_time(target.timestamp(), target.timestamp_subsec_nanos());
-    filetime::set_file_mtime(path, ft).expect("set mtime");
+    let when = UNIX_EPOCH
+        + Duration::from_secs(target.timestamp() as u64)
+        + Duration::from_nanos(target.timestamp_subsec_nanos() as u64);
+    File::open(path)
+        .expect("open for mtime")
+        .set_modified(when)
+        .expect("set mtime");
 }
 
 #[test]

@@ -494,10 +494,16 @@ async fn review_worktree_remove_leaves_no_artefacts() {
 
 /// Backdate a directory's mtime so the review GC treats it as stale.
 fn backdate_to_older_than(path: &Path, days: i64) {
+    use std::fs::File;
+    use std::time::{Duration, UNIX_EPOCH};
     let target = chrono::Utc::now() - chrono::Duration::days(days);
-    let ft =
-        filetime::FileTime::from_unix_time(target.timestamp(), target.timestamp_subsec_nanos());
-    filetime::set_file_mtime(path, ft).expect("set mtime");
+    let when = UNIX_EPOCH
+        + Duration::from_secs(target.timestamp() as u64)
+        + Duration::from_nanos(target.timestamp_subsec_nanos() as u64);
+    File::open(path)
+        .expect("open for mtime")
+        .set_modified(when)
+        .expect("set mtime");
 }
 
 fn review_gc_config(root: &Path) -> Config {

@@ -1,9 +1,21 @@
 //! Unit tests for backup retention and state compaction.
 
-use std::fs;
-use std::path::PathBuf;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use caduceus::retention::{prune_backups, prune_run_artifacts};
+
+fn set_mtime(path: &Path, when: SystemTime) {
+    File::open(path)
+        .expect("open for mtime")
+        .set_modified(when)
+        .expect("set mtime");
+}
+
+fn days_ago(days: u64) -> SystemTime {
+    SystemTime::now() - Duration::from_secs(days.saturating_mul(86_400))
+}
 
 fn dir() -> PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,10 +35,7 @@ fn prune_removes_old_backups() {
     let old_backup = d.join("state.json.bak-1000000");
     fs::write(&old_backup, b"old").unwrap();
     // Set its modified time to 30 days ago.
-    let old_time = filetime::FileTime::from_system_time(
-        std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 86400),
-    );
-    filetime::set_file_mtime(&old_backup, old_time).unwrap();
+    set_mtime(&old_backup, days_ago(30));
 
     // Create a recent backup (within retention window).
     let recent_backup = d.join("state.json.bak-9999999999");
@@ -65,10 +74,7 @@ fn prune_preserves_untimed_corrupt_marker() {
     // But a timed one can be pruned.
     let old = d.join("state.db.corrupt-1000000");
     fs::write(&old, b"old").unwrap();
-    let old_time = filetime::FileTime::from_system_time(
-        std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 86400),
-    );
-    filetime::set_file_mtime(&old, old_time).unwrap();
+    set_mtime(&old, days_ago(30));
 
     let count = prune_backups(&d, 7).expect("prune");
     assert_eq!(count, 1, "only timed corrupt archive should be pruned");
@@ -98,10 +104,7 @@ fn prune_removes_meta_corrupt_archive() {
     // matched it.
     let old = d.join("state_meta.json.corrupt-1000000");
     fs::write(&old, b"old").unwrap();
-    let old_time = filetime::FileTime::from_system_time(
-        std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 86400),
-    );
-    filetime::set_file_mtime(&old, old_time).unwrap();
+    set_mtime(&old, days_ago(30));
 
     let count = prune_backups(&d, 7).expect("prune");
     assert_eq!(count, 1, "meta corrupt archive must be pruned");
@@ -119,10 +122,7 @@ fn prune_ignores_state_db_bak_prefix() {
     // the daemon must never match. The phantom prefix is removed.
     let old = d.join("state.db.bak-1000000");
     fs::write(&old, b"old").unwrap();
-    let old_time = filetime::FileTime::from_system_time(
-        std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 86400),
-    );
-    filetime::set_file_mtime(&old, old_time).unwrap();
+    set_mtime(&old, days_ago(30));
 
     let count = prune_backups(&d, 7).expect("prune");
     assert_eq!(count, 0, "state.db.bak- must no longer be matched");
@@ -143,10 +143,7 @@ fn prune_huge_window_does_not_overflow() {
     fs::write(&fresh, b"fresh").unwrap();
     let old = d.join("state.json.bak-999999");
     fs::write(&old, b"old").unwrap();
-    let old_time = filetime::FileTime::from_system_time(
-        std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 86400),
-    );
-    filetime::set_file_mtime(&old, old_time).unwrap();
+    set_mtime(&old, days_ago(30));
 
     let count = prune_backups(&d, u64::MAX).expect("prune");
     assert_eq!(count, 0, "huge window must prune nothing");
@@ -164,11 +161,8 @@ fn runs_dir(d: &std::path::Path) -> std::path::PathBuf {
     r
 }
 
-fn backdate(path: &std::path::Path, days: u64) {
-    let t = filetime::FileTime::from_system_time(
-        std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86400),
-    );
-    filetime::set_file_mtime(path, t).unwrap();
+fn backdate(path: &Path, days: u64) {
+    set_mtime(path, days_ago(days));
 }
 
 #[test]

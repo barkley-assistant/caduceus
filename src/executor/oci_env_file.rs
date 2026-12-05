@@ -69,7 +69,7 @@ impl OciEnvFile {
     /// exclusively, or any value contains a newline (the env-file
     /// format is line-based and cannot represent one).
     pub fn create(run_dir: &Path, env: &BTreeMap<String, String>) -> CaduceusResult<Self> {
-        Self::create_with(run_dir, env, || ulid::Ulid::new().to_string())
+        Self::create_with(run_dir, env, || ulid::Ulid::generate().to_string())
     }
 
     /// Test seam: [`create`] with a deterministic candidate-name
@@ -87,7 +87,7 @@ impl OciEnvFile {
             let name = names
                 .get(index)
                 .cloned()
-                .unwrap_or_else(|| ulid::Ulid::new().to_string());
+                .unwrap_or_else(|| ulid::Ulid::generate().to_string());
             index += 1;
             name
         })
