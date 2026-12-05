@@ -54,8 +54,11 @@ Record all operator-visible changes in
    Conventional Commit rules in `AGENTS.md` /
    `CONTRIBUTING.md`.
 2. **Bump the version.** `Cargo.toml` is the source of
-   truth (`version = "X.Y.Z"`). Bump `plugin.yaml` too if
-   the plugin surface changed. Commit as
+   truth (`version = "X.Y.Z"`). Every release also bumps
+   `plugin.yaml` (`version: X.Y.Z`) and `pyproject.toml`
+   (`version = "X.Y.Z"`), then runs `uv lock` so `uv.lock`
+   matches. The README version badge tracks GitHub Releases
+   automatically — do not edit it. Commit as
    `chore(release): bump to vX.Y.Z`.
 3. **Finalise the changelog.** In `CHANGELOG.md`, rename
    `## [Unreleased]` to `## [X.Y.Z] - <date>`, open a fresh

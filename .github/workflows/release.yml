@@ -53,15 +53,26 @@ jobs:
           git config --global user.email "ci@caduceus.local"
           git config --global user.name "caduceus-ci"
 
-      - name: Verify tag matches Cargo.toml
+      - name: Verify tag matches package versions
         run: |
+          set -euo pipefail
           cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           tag_version="${GITHUB_REF_NAME#v}"
+          plugin_version=$(sed -n 's/^version:[[:space:]]*//p' plugin.yaml | head -1 | tr -d '"')
+          pyproject_version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
           if [ "$cargo_version" != "$tag_version" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $cargo_version"
             exit 1
           fi
-          echo "version $cargo_version verified"
+          if [ "$plugin_version" != "$cargo_version" ]; then
+            echo "::error::plugin.yaml version $plugin_version does not match Cargo.toml version $cargo_version"
+            exit 1
+          fi
+          if [ "$pyproject_version" != "$cargo_version" ]; then
+            echo "::error::pyproject.toml version $pyproject_version does not match Cargo.toml version $cargo_version"
+            exit 1
+          fi
+          echo "version $cargo_version verified (tag, plugin.yaml, pyproject.toml)"
 
       - name: Gate — formatting
         run: cargo fmt --check

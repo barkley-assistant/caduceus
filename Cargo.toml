@@ -765,6 +765,10 @@ name = "docs_contract_test"
 path = "tests/architecture/docs_contract_test.rs"
 
 [[test]]
+name = "version_contract_test"
+path = "tests/architecture/version_contract_test.rs"
+
+[[test]]
 name = "fixtures_self_test"
 path = "tests/architecture/fixtures_self_test.rs"
 

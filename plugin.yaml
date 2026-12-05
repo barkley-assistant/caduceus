@@ -1,4 +1,4 @@
-# Caduceus v2.0 — Hermes plugin manifest
+# Caduceus — Hermes plugin manifest
 #
 # Field set is restricted to the ones the Hermes Agent v0.22.x
 # directory-plugin loader actually consumes (see
