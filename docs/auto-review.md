@@ -229,7 +229,9 @@ sticky comment:
 2. **In-flight** — a run-scoped watcher polls GitHub every
    `merge_poll_interval_seconds` (default `30`) and cancels only that worker's
    child token on merge (`review_cancelled_pr_merged`). Sibling workers and the
-   tick are unaffected.
+   tick are unaffected. Transport or API failures are fail-open (the run stays
+   up); the first failure and every tenth consecutive failure after that are
+   logged at warn so a permanently dead watcher is visible.
 3. **Finalize** — if the worker finished but the PR merged in the poll gap,
    publication is skipped with `review_skipped_pr_merged` and
    `last_publish_error: merged` (no comment HTTP).

@@ -13,12 +13,17 @@ use std::time::Duration;
 
 use tokio::time::{interval_at, Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
-use tracing::debug;
+use tracing::{debug, warn};
 
 use crate::github::merge_detect::{
     poll_pr_merge_status_with_accept, MergeStatus, MERGE_WATCH_ACCEPT,
 };
 use crate::github::Client;
+
+/// Emit `warn!` on the first failure and every Nth consecutive failure
+/// after that so a permanently dead watcher is visible without
+/// spamming on a single blip.
+const WARN_EVERY_N_FAILURES: u32 = 10;
 
 /// Handle returned by [`spawn`]. Callers abort+await `join` when the
 /// executor returns so the task cannot outlive the claim.
@@ -70,6 +75,7 @@ pub fn spawn(
         let start = Instant::now() + interval;
         let mut ticker = interval_at(start, interval);
         ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        let mut consecutive_failures: u32 = 0;
 
         loop {
             tokio::select! {
@@ -97,15 +103,32 @@ pub fn spawn(
                             MergeStatus::StillOpen
                             | MergeStatus::ClosedWithoutMerge
                             | MergeStatus::NotFound,
-                        ) => {}
+                        ) => {
+                            consecutive_failures = 0;
+                        }
                         Err(err) => {
-                            debug!(
-                                error = %err,
-                                owner = %owner,
-                                repo = %repo,
-                                pr = pr,
-                                "merge watcher poll failed; keeping run alive"
-                            );
+                            consecutive_failures = consecutive_failures.saturating_add(1);
+                            let escalate = consecutive_failures == 1
+                                || consecutive_failures.is_multiple_of(WARN_EVERY_N_FAILURES);
+                            if escalate {
+                                warn!(
+                                    error = %err,
+                                    owner = %owner,
+                                    repo = %repo,
+                                    pr = pr,
+                                    consecutive_failures,
+                                    "merge watcher poll failed; keeping run alive"
+                                );
+                            } else {
+                                debug!(
+                                    error = %err,
+                                    owner = %owner,
+                                    repo = %repo,
+                                    pr = pr,
+                                    consecutive_failures,
+                                    "merge watcher poll failed; keeping run alive"
+                                );
+                            }
                         }
                     }
                 }

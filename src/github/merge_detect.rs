@@ -11,7 +11,7 @@ pub const MERGE_DETECT_ACCEPT: &str = "application/vnd.github+json";
 /// Distinct Accept header for the in-flight merge watcher so its
 /// polls never share an ETag cache entry with the finalizer's poll
 /// (`cache_key` includes Accept).
-pub const MERGE_WATCH_ACCEPT: &str = "application/vnd.github+json; caduceus-merge-watch";
+pub const MERGE_WATCH_ACCEPT: &str = "application/vnd.github+json; caduceus-merge-watch=1";
 
 /// Outcome of polling a PR's merge status.
 #[derive(Clone, Debug, PartialEq, Eq)]
