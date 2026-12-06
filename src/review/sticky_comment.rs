@@ -14,12 +14,14 @@
 //! findings are dropped from the tail, inside a hard byte budget.
 //!
 //! [`publish`] owns the four gone-states: a deleted comment
-//! (A) is recovered via marker search; a vanished PR (B) and a
-//! closed-unmerged PR (C) are quiet skips; a merged PR (D) publishes.
-//! The stale-generation suppression decision itself belongs to the
-//! Finalizer — this module takes the current [`ReviewState`] in
-//! and returns a [`StickyOutcome`] out; it never touches the store, so
-//! the `review_generation` CAS guard stays with the finalizer.
+//! (A) is recovered via marker search; a vanished PR (B), a
+//! closed-unmerged PR (C), and a merged PR (D, when
+//! `cancel_on_merge`) are quiet skips. With `cancel_if_merged:
+//! false`, merged PRs still publish. The stale-generation
+//! suppression decision itself belongs to the Finalizer — this
+//! module takes the current [`ReviewState`] in and returns a
+//! [`StickyOutcome`] out; it never touches the store, so the
+//! `review_generation` CAS guard stays with the finalizer.
 
 use serde::Deserialize;
 use url::Url;
@@ -474,9 +476,13 @@ pub enum StickyOutcome {
     /// Gone-state C: PR closed without merge. Quiet skip + event
     /// (emitted by); the historical result remains persisted (AC4).
     PrClosedUnmerged,
+    /// Gone-state D: PR merged and `cancel_on_merge` is on. Quiet
+    /// skip + event; history and any prior sticky comment remain.
+    PrMerged,
     /// Reserved for the finalizer: the merge was detected after
-    /// the stale-generation guard suppressed the publication. `publish`
-    /// itself always publishes merged PRs (`Published` / `Unchanged`).
+    /// the stale-generation guard suppressed the publication.
+    /// `publish` returns [`StickyOutcome::PrMerged`] for the live
+    /// cancel-on-merge path instead.
     PrMergedSuppressed,
     /// Reserved for the finalizer: the completing run's generation
     /// is older than the current `ReviewState.review_generation`.
@@ -520,9 +526,10 @@ async fn fetch_comment_body(
 ///   `poll_pr_merge_status`) — the caller resolves it once before
 ///   calling, so this function owns no merge-detection retry loop.
 ///
-/// Flow: gone-states B/C are classified first (`PrNotFound` /
-/// `PrClosedUnmerged`, no HTTP); D (merged) and still-open proceed.
-/// Then the publication mode picks the branch:
+/// Flow: gone-states B/C/D are classified first (`PrNotFound` /
+/// `PrClosedUnmerged` / `PrMerged` when cancel-on-merge, no HTTP);
+/// still-open (and merged when cancel is off) proceed. Then the
+/// publication mode picks the branch:
 ///
 /// * `update` (default): with an authoritative id — fetch the current
 ///   body, byte-identical → `Unchanged` (no PATCH); different → PATCH.
@@ -547,11 +554,15 @@ pub async fn publish(
     input: &RenderInput<'_>,
     pr_state: MergeStatus,
 ) -> CaduceusResult<StickyOutcome> {
-    // Gone-states B/C/D classification. B and C are quiet
-    // skips with zero HTTP; D (merged) and still-open publish.
+    // Gone-states B/C/D classification. B, C, and D (when
+    // cancel_on_merge) are quiet skips with zero HTTP; still-open
+    // (and merged when the flag is off) publish.
     match pr_state {
         MergeStatus::NotFound => return Ok(StickyOutcome::PrNotFound),
         MergeStatus::ClosedWithoutMerge => return Ok(StickyOutcome::PrClosedUnmerged),
+        MergeStatus::Merged { .. } if crate::infra::config::cancel_on_merge(cfg) => {
+            return Ok(StickyOutcome::PrMerged);
+        }
         MergeStatus::Merged { .. } | MergeStatus::StillOpen => {}
     }
 

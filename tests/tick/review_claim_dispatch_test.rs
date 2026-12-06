@@ -23,7 +23,9 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use caduceus::config::{AutoReviewConfig, Config, PublicationMode};
 use caduceus::daemon::tick::per_review::{
@@ -224,6 +226,38 @@ where
     }
 }
 
+/// Async executor that waits for `spec.cancellation` (or a timeout)
+/// and returns a cancelled supervisor outcome. Used for in-flight
+/// merge-kill tests.
+struct AwaitCancelExecutor {
+    started: Arc<AtomicBool>,
+}
+
+impl Executor for AwaitCancelExecutor {
+    fn run<'a>(
+        &'a self,
+        spec: &'a ExecutorSpec,
+    ) -> Pin<Box<dyn Future<Output = CaduceusResult<ExecutorOutcome>> + Send + 'a>> {
+        let started = Arc::clone(&self.started);
+        let cancel = spec.cancellation.clone();
+        let result_path = spec.worktree.join("worker-result.json");
+        Box::pin(async move {
+            started.store(true, Ordering::Release);
+            let _ = tokio::time::timeout(Duration::from_secs(5), cancel.cancelled()).await;
+            Ok(ExecutorOutcome {
+                outcome: SupervisorOutcome {
+                    status: 130,
+                    signaled: true,
+                    timed_out: false,
+                    cancelled: true,
+                    disk_pressure: false,
+                },
+                result_path,
+            })
+        })
+    }
+}
+
 fn ok_outcome(result_path: PathBuf) -> ExecutorOutcome {
     ExecutorOutcome {
         outcome: SupervisorOutcome {
@@ -242,7 +276,7 @@ fn ok_outcome(result_path: PathBuf) -> ExecutorOutcome {
 // ---------------------------------------------------------------------------
 
 struct ClaimFixture {
-    _server: MockServer,
+    server: MockServer,
     cfg: Config,
     client: Arc<Client>,
     store: Arc<ReviewStore>,
@@ -300,6 +334,8 @@ async fn claim_fixture(
         fork_policy: None,
         publication_mode: PublicationMode::Update,
         require_ci_pass: false,
+        cancel_if_merged: true,
+        merge_poll_interval_seconds: 30,
     });
     cfg.git_timeout_seconds = 30;
 
@@ -335,7 +371,7 @@ async fn claim_fixture(
     );
 
     ClaimFixture {
-        _server: server,
+        server,
         cfg,
         client,
         store,
@@ -358,6 +394,34 @@ fn pr_row_open(head_sha: &str) -> serde_json::Value {
         "number": 7,
         "title": "Feature",
         "state": "open",
+        "merged": false,
+        "draft": false,
+        "user": {"login": "author"},
+        "base": {"ref": "main", "sha": "a", "repo": {"full_name": "owner/r"}},
+        "head": {"ref": "feature", "sha": head_sha, "repo": {"full_name": "owner/r"}}
+    })
+}
+
+fn pr_row_merged(head_sha: &str) -> serde_json::Value {
+    json!({
+        "number": 7,
+        "title": "Feature",
+        "state": "closed",
+        "merged": true,
+        "merged_at": "2026-09-07T12:00:00Z",
+        "merge_commit_sha": "ff00ff",
+        "draft": false,
+        "user": {"login": "author"},
+        "base": {"ref": "main", "sha": "a", "repo": {"full_name": "owner/r"}},
+        "head": {"ref": "feature", "sha": head_sha, "repo": {"full_name": "owner/r"}}
+    })
+}
+
+fn pr_row_closed_unmerged(head_sha: &str) -> serde_json::Value {
+    json!({
+        "number": 7,
+        "title": "Feature",
+        "state": "closed",
         "merged": false,
         "draft": false,
         "user": {"login": "author"},
@@ -768,6 +832,287 @@ async fn head_sha_unavailable_is_quiet_skip() {
     let entry = queue_entry(&fixture.store);
     assert_eq!(entry.phase, ReviewPhase::Skipped);
     assert_eq!(entry.attempts, 0, "skip must not burn the retry budget");
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn pr_merged_is_quiet_skip_before_executor() {
+    let (remote_dir, base_sha, _mid, head_sha) = fresh_remote("claim-merged-git");
+    let mock: Arc<dyn Executor> = Arc::new(MockExecutor {
+        f: move |_spec: &ExecutorSpec| unreachable!("executor must never run on a merged skip"),
+    });
+    let fixture = claim_fixture(
+        "claim-merged",
+        remote_dir,
+        base_sha,
+        head_sha.clone(),
+        pr_row_merged(&head_sha),
+    )
+    .await;
+    let mut guard = fixture.new_guard();
+
+    let outcome = run_claim_for(&fixture, &mut guard, mock)
+        .await
+        .expect("claim runs");
+    assert_eq!(outcome, TickOutcome::Processed);
+
+    let entry = queue_entry(&fixture.store);
+    assert_eq!(entry.phase, ReviewPhase::Skipped);
+    assert_eq!(entry.attempts, 0, "skip must not burn the retry budget");
+    assert!(
+        entry
+            .last_error
+            .as_deref()
+            .unwrap_or_default()
+            .contains("merged"),
+        "skip reason must carry merged"
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn closed_unmerged_is_still_quiet_skip() {
+    let (remote_dir, base_sha, _mid, head_sha) = fresh_remote("claim-closed-git");
+    let mock: Arc<dyn Executor> = Arc::new(MockExecutor {
+        f: move |_spec: &ExecutorSpec| {
+            unreachable!("executor must never run on a closed-unmerged skip")
+        },
+    });
+    let fixture = claim_fixture(
+        "claim-closed",
+        remote_dir,
+        base_sha,
+        head_sha.clone(),
+        pr_row_closed_unmerged(&head_sha),
+    )
+    .await;
+    let mut guard = fixture.new_guard();
+
+    let outcome = run_claim_for(&fixture, &mut guard, mock)
+        .await
+        .expect("claim runs");
+    assert_eq!(outcome, TickOutcome::Processed);
+    let entry = queue_entry(&fixture.store);
+    assert_eq!(entry.phase, ReviewPhase::Skipped);
+    assert_eq!(entry.attempts, 0);
+    assert!(
+        entry
+            .last_error
+            .as_deref()
+            .unwrap_or_default()
+            .contains("closed_unmerged"),
+        "ordering must keep closed_unmerged distinct from merged"
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn pr_merged_dispatches_when_cancel_disabled() {
+    let (remote_dir, base_sha, _mid, head_sha) = fresh_remote("claim-merged-off-git");
+    let mock: Arc<dyn Executor> = Arc::new(MockExecutor {
+        f: move |spec: &ExecutorSpec| {
+            let result_path = spec.worktree.join("worker-result.json");
+            std::fs::write(&result_path, result_json_pass().to_string()).expect("write result");
+            ok_outcome(result_path)
+        },
+    });
+    let mut fixture = claim_fixture(
+        "claim-merged-off",
+        remote_dir,
+        base_sha,
+        head_sha.clone(),
+        pr_row_merged(&head_sha),
+    )
+    .await;
+    if let Some(ar) = fixture.cfg.auto_review.as_mut() {
+        ar.cancel_if_merged = false;
+    }
+    let mut guard = fixture.new_guard();
+
+    let outcome = run_claim_for(&fixture, &mut guard, mock)
+        .await
+        .expect("claim runs");
+    assert_eq!(outcome, TickOutcome::Processed);
+    assert_eq!(queue_entry(&fixture.store).phase, ReviewPhase::Done);
+}
+
+/// Wiremock responder that returns an open PR body until `started`
+/// is set, then a merged body. Used so pre-dispatch still sees open
+/// while the in-flight watcher later sees Merged.
+struct FlipOnStart {
+    started: Arc<AtomicBool>,
+    open: ResponseTemplate,
+    merged: ResponseTemplate,
+}
+
+impl wiremock::Respond for FlipOnStart {
+    fn respond(&self, _: &wiremock::Request) -> ResponseTemplate {
+        if self.started.load(Ordering::Acquire) {
+            self.merged.clone()
+        } else {
+            self.open.clone()
+        }
+    }
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn in_flight_merge_kills_to_terminal_skip() {
+    // Pre-dispatch sees open; after the executor starts, the same
+    // high-priority mock flips to merged so the watcher cancels.
+    let (remote_dir, base_sha, _mid, head_sha) = fresh_remote("claim-inflight-git");
+    let started = Arc::new(AtomicBool::new(false));
+    let mock: Arc<dyn Executor> = Arc::new(AwaitCancelExecutor {
+        started: Arc::clone(&started),
+    });
+    let mut fixture = claim_fixture(
+        "claim-inflight",
+        remote_dir,
+        base_sha,
+        head_sha.clone(),
+        pr_row_open(&head_sha),
+    )
+    .await;
+    if let Some(ar) = fixture.cfg.auto_review.as_mut() {
+        ar.merge_poll_interval_seconds = 1;
+    }
+
+    Mock::given(method("GET"))
+        .and(path("/repos/owner/r/pulls/7"))
+        .respond_with(FlipOnStart {
+            started: Arc::clone(&started),
+            open: ResponseTemplate::new(200).set_body_json(pr_row_open(&head_sha)),
+            merged: ResponseTemplate::new(200).set_body_json(pr_row_merged(&head_sha)),
+        })
+        .with_priority(1)
+        .mount(&fixture.server)
+        .await;
+
+    let mut guard = fixture.new_guard();
+    let outcome = run_claim_for(&fixture, &mut guard, mock)
+        .await
+        .expect("claim runs");
+    assert_eq!(outcome, TickOutcome::Processed);
+    let entry = queue_entry(&fixture.store);
+    assert_eq!(entry.phase, ReviewPhase::Skipped);
+    assert_eq!(entry.attempts, 0);
+    assert!(
+        entry
+            .last_error
+            .as_deref()
+            .unwrap_or_default()
+            .contains("merged"),
+        "terminal skip reason: {:?}",
+        entry.last_error
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn cancelled_without_merge_still_requeues() {
+    let (remote_dir, base_sha, _mid, head_sha) = fresh_remote("claim-cancel-requeue-git");
+    let started = Arc::new(AtomicBool::new(false));
+    let mock: Arc<dyn Executor> = Arc::new(AwaitCancelExecutor {
+        started: Arc::clone(&started),
+    });
+    let fixture = claim_fixture(
+        "claim-cancel-requeue",
+        remote_dir,
+        base_sha,
+        head_sha.clone(),
+        pr_row_open(&head_sha),
+    )
+    .await;
+
+    // Cancel the tick-root token after the executor starts — without
+    // flipping the PR to merged — so finish_cancelled requeues.
+    let cancel = CancellationToken::new();
+    let cancel_for_task = cancel.clone();
+    let flip = {
+        let started = Arc::clone(&started);
+        tokio::spawn(async move {
+            while !started.load(Ordering::Acquire) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            cancel_for_task.cancel();
+        })
+    };
+
+    let services = Services::for_tests(
+        Arc::new(SystemClock),
+        Arc::new(GithubClientAdapter::new(Arc::clone(&fixture.client))),
+        Arc::new(GitRunnerAdapter::new(fixture.runner.clone())),
+        mock,
+        Arc::clone(&fixture.pool),
+    );
+    let admit = fixture
+        .pool
+        .admit("repo:owner/r", "owner/r")
+        .await
+        .expect("pool admits");
+    let mut guard = fixture.new_guard();
+    let outcome = caduceus::daemon::tick::per_review::run_review_claim_for_tests(
+        fixture.cfg.clone(),
+        &services,
+        Arc::clone(&fixture.client),
+        fixture.store.as_ref(),
+        fixture.claimed.clone(),
+        &mut guard,
+        cancel,
+        &mut None,
+        admit,
+        fixture.resolve_remote(),
+    )
+    .await
+    .expect("claim runs");
+    let _ = flip.await;
+    assert_eq!(outcome, TickOutcome::Cancelled);
+    let entry = queue_entry(&fixture.store);
+    assert_eq!(entry.phase, ReviewPhase::Queued);
+    assert_eq!(entry.last_error.as_deref(), Some("operator cancellation"));
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn cancel_disabled_spawns_no_watcher() {
+    let (remote_dir, base_sha, _mid, head_sha) = fresh_remote("claim-nowatch-git");
+    let mock: Arc<dyn Executor> = Arc::new(MockExecutor {
+        f: move |spec: &ExecutorSpec| {
+            let result_path = spec.worktree.join("worker-result.json");
+            std::fs::write(&result_path, result_json_pass().to_string()).expect("write result");
+            ok_outcome(result_path)
+        },
+    });
+    let mut fixture = claim_fixture(
+        "claim-nowatch",
+        remote_dir,
+        base_sha,
+        head_sha.clone(),
+        pr_row_open(&head_sha),
+    )
+    .await;
+    if let Some(ar) = fixture.cfg.auto_review.as_mut() {
+        ar.cancel_if_merged = false;
+    }
+    let before = fixture
+        .server
+        .received_requests()
+        .await
+        .unwrap_or_default()
+        .len();
+    let mut guard = fixture.new_guard();
+    let outcome = run_claim_for(&fixture, &mut guard, mock)
+        .await
+        .expect("claim runs");
+    assert_eq!(outcome, TickOutcome::Processed);
+    assert_eq!(queue_entry(&fixture.store).phase, ReviewPhase::Done);
+    let after = fixture.server.received_requests().await.unwrap_or_default();
+    // Exactly one PR GET (pre-dispatch); no watcher polls.
+    let pr_gets = after[before..]
+        .iter()
+        .filter(|r| r.url.path() == "/repos/owner/r/pulls/7")
+        .count();
+    assert_eq!(pr_gets, 1, "flag off must not spawn a merge watcher");
 }
 
 #[tokio::test]

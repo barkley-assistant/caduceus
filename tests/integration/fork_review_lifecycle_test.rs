@@ -90,6 +90,8 @@ async fn fork_review_lifecycle_end_to_end() {
         }),
         publication_mode: PublicationMode::Update,
         require_ci_pass: false,
+        cancel_if_merged: true,
+        merge_poll_interval_seconds: 30,
     });
 
     let fork_url = h.fork_url();

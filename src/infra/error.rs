@@ -69,10 +69,11 @@ pub enum CaduceusError {
     HeadShaUnavailable { sha: String },
 
     /// A PR review target is gone from the remote before execution
-    /// (fourth route): the PR fetch 404'd (`pr_not_found`)
-    /// or the PR was closed without merge (`closed_unmerged`) between
-    /// admission and claim. Quiet skip route, not NeedsAttention, not
-    /// retry — the condition is self-resolving or permanently moot.
+    /// (fourth route): the PR fetch 404'd (`pr_not_found`),
+    /// the PR was closed without merge (`closed_unmerged`), or the
+    /// PR merged (`merged`) between admission and claim. Quiet skip
+    /// route, not NeedsAttention, not retry — the condition is
+    /// self-resolving or permanently moot.
     #[error("review target gone: {reason}")]
     ReviewGone { reason: String },
 

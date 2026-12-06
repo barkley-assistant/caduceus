@@ -139,6 +139,9 @@ fn matrix_enabled_oci_valid_sandbox_is_the_ok_shape() {
     assert!(ar.draft_pull_requests);
     // Omitted require_ci_pass defaults ON.
     assert!(ar.require_ci_pass);
+    // Omitted cancel_if_merged / merge_poll_interval_seconds defaults.
+    assert!(ar.cancel_if_merged);
+    assert_eq!(ar.merge_poll_interval_seconds, 30);
 }
 
 #[test]
@@ -193,6 +196,73 @@ fn unknown_auto_review_key_is_rejected() {
         trusted_host_base()
     ));
     assert!(err.is_err(), "Phase-2 keys must fail at parse time");
+}
+
+#[test]
+fn cancel_if_merged_defaults_to_true_when_omitted() {
+    let cfg = load(&format!(
+        "{}auto_review:\n  enabled: false\n",
+        trusted_host_base()
+    ))
+    .expect("config loads");
+    let ar = cfg.auto_review().expect("block present");
+    assert!(ar.cancel_if_merged);
+    assert_eq!(ar.merge_poll_interval_seconds, 30);
+}
+
+#[test]
+fn cancel_if_merged_explicit_false_wins() {
+    let cfg = load(&format!(
+        "{}auto_review:\n  enabled: false\n  cancel_if_merged: false\n",
+        trusted_host_base()
+    ))
+    .expect("config loads");
+    assert!(!cfg.auto_review().expect("block").cancel_if_merged);
+}
+
+#[test]
+fn merge_poll_interval_seconds_explicit_value_wins() {
+    let cfg = load(&format!(
+        "{}auto_review:\n  enabled: false\n  merge_poll_interval_seconds: 15\n",
+        trusted_host_base()
+    ))
+    .expect("config loads");
+    assert_eq!(
+        cfg.auto_review()
+            .expect("block")
+            .merge_poll_interval_seconds,
+        15
+    );
+}
+
+#[test]
+fn merge_poll_interval_seconds_zero_is_rejected() {
+    let err = load(&format!(
+        "{}auto_review:\n  enabled: false\n  merge_poll_interval_seconds: 0\n",
+        trusted_host_base()
+    ))
+    .expect_err("0 must fail");
+    let msg = format!("{err}");
+    assert!(
+        msg.contains("auto_review.merge_poll_interval_seconds must be > 0"),
+        "got: {msg}"
+    );
+}
+
+#[test]
+fn merge_poll_interval_seconds_non_integer_is_rejected() {
+    let err = load(&format!(
+        "{}auto_review:\n  enabled: false\n  merge_poll_interval_seconds: 30.5\n",
+        trusted_host_base()
+    ));
+    assert!(err.is_err(), "fractional seconds must fail at parse");
+}
+
+#[test]
+fn cancel_on_merge_true_when_auto_review_block_absent() {
+    let cfg = load(&trusted_host_base()).expect("no block = disabled");
+    assert!(cfg.auto_review.is_none());
+    assert!(caduceus::infra::config::cancel_on_merge(&cfg));
 }
 
 // --- `ticket_label_investigation` removal ---

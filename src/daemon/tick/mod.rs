@@ -1249,6 +1249,7 @@ pub async fn tick(
 // `crate::daemon::tick` public surface.
 
 pub mod awaiting_review;
+pub mod merge_watch;
 pub mod per_claim;
 pub mod per_review;
 pub mod resume;

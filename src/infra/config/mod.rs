@@ -105,6 +105,11 @@ pub const DEFAULT_CIRCUIT_MAX_DEGRADED_SECONDS: u64 = 86400;
 pub const DEFAULT_DISCOVERY_MAX_PAGES: u32 = 20;
 /// Default trusted-comment re-review trigger.
 pub const DEFAULT_RERUN_COMMAND: &str = "/caduceus review";
+/// Default: cancel a review whose PR merged (pre-dispatch, in-flight,
+/// finalize). `false` restores publish-on-merge.
+pub const DEFAULT_CANCEL_IF_MERGED: bool = true;
+/// Default cadence for the in-flight merge watcher (seconds).
+pub const DEFAULT_MERGE_POLL_INTERVAL_SECONDS: u64 = 30;
 pub const DEFAULT_REPO_STORAGE_ROOT: &str = "repos";
 pub const DEFAULT_STATE_BACKEND: &str = "json";
 pub const DEFAULT_EXECUTOR_MODE: crate::executor::ExecutorKind =
@@ -240,6 +245,13 @@ pub struct AutoReviewConfig {
     /// statuses + check runs are success, or when no CI is reported
     /// at all. `false` restores fire-on-push admission.
     pub require_ci_pass: bool,
+    /// Cancel a review when its PR merges (pre-dispatch skip,
+    /// in-flight kill, finalize quiet skip). Default `true`.
+    /// `false` restores the previous publish-on-merge behaviour.
+    pub cancel_if_merged: bool,
+    /// How often the in-flight merge watcher polls GitHub while a
+    /// worker runs. Default `30`. Must be `> 0`.
+    pub merge_poll_interval_seconds: u64,
 }
 
 /// How each review generation reaches the PR: PATCH the single sticky
@@ -287,6 +299,8 @@ pub struct RawAutoReviewConfig {
     pub fork_policy: Option<RawForkPolicy>,
     pub publication_mode: Option<String>,
     pub require_ci_pass: Option<bool>,
+    pub cancel_if_merged: Option<bool>,
+    pub merge_poll_interval_seconds: Option<u64>,
 }
 
 /// Raw layer — mirrors the schema with all-`Option` fields.
@@ -980,6 +994,12 @@ impl Config {
                     PublicationMode::Update
                 }
             };
+            let merge_poll_interval_seconds = raw_ar
+                .merge_poll_interval_seconds
+                .unwrap_or(DEFAULT_MERGE_POLL_INTERVAL_SECONDS);
+            if merge_poll_interval_seconds == 0 {
+                errors.push("auto_review.merge_poll_interval_seconds must be > 0".to_string());
+            }
             AutoReviewConfig {
                 enabled: raw_ar.enabled.unwrap_or(false),
                 draft_pull_requests: raw_ar.draft_pull_requests.unwrap_or(false),
@@ -988,6 +1008,9 @@ impl Config {
                 publication_mode,
                 // Default ON — skip red revisions.
                 require_ci_pass: raw_ar.require_ci_pass.unwrap_or(true),
+                // Default ON — cancel reviews whose PR merged.
+                cancel_if_merged: raw_ar.cancel_if_merged.unwrap_or(DEFAULT_CANCEL_IF_MERGED),
+                merge_poll_interval_seconds,
             }
         });
         if let Some(ar) = &auto_review {
@@ -1436,6 +1459,16 @@ impl Config {
     pub fn resolve_github_token(&self, env: &dyn TokenEnv) -> CaduceusResult<ResolvedToken> {
         resolve_token_chain(self, env, &RealGhRunner)
     }
+}
+
+/// Cancel reviews whose PR merged. `true` unless an `auto_review`
+/// block explicitly sets `cancel_if_merged: false`. An absent block
+/// still returns `true` so finalize/publish under
+/// [`Config::test_defaults`] (no block) take the cancel path.
+pub fn cancel_on_merge(cfg: &Config) -> bool {
+    cfg.auto_review()
+        .map(|ar| ar.cancel_if_merged)
+        .unwrap_or(DEFAULT_CANCEL_IF_MERGED)
 }
 
 /// Resolve a raw `sandbox:` section into a validated [`SandboxConfig`].

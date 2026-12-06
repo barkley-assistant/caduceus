@@ -37,7 +37,10 @@ pub use crate::github::fork_gate::{
     classify_fork, emit_fork_gate_skip, ForkStatus, FORK_SKIP_EVENT,
 };
 pub use crate::github::issue::{IssueComment, IssueDetail, IssueEvent, IssueKey};
-pub use crate::github::merge_detect::{poll_pr_merge_status, MergeStatus};
+pub use crate::github::merge_detect::{
+    poll_pr_merge_status, poll_pr_merge_status_with_accept, MergeStatus, MERGE_DETECT_ACCEPT,
+    MERGE_WATCH_ACCEPT,
+};
 pub use crate::github::poll::{
     discover_watched_repos, poll_code, IssuePollDiagnostic, IssuePollOutcome,
     IssueSummary as PollIssueSummary,

@@ -220,6 +220,20 @@ async fn pr_gone_is_skip_no_burn() {
     .await;
 }
 
+#[tokio::test]
+#[serial_test::serial]
+async fn pr_merged_is_skip_no_burn() {
+    assert_terminal_route(
+        "terminal-prmerged",
+        CaduceusError::ReviewGone {
+            reason: "merged".to_string(),
+        },
+        ReviewPhase::Skipped,
+        "review_skipped_pr_gone",
+    )
+    .await;
+}
+
 // ---------------------------------------------------------------------------
 // Oversized diff: direct finish_skip (the prompt-builder seam; the
 // route never enters handle_review_infra_or_retry — per_review.rs:442)

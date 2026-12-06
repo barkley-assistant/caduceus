@@ -14,7 +14,7 @@
 //! | Worker exit / missing result / `status:failure` / validation reject | `Worker` / `ReviewSchemaVersion` | retry (budget burns) |
 //! | Mutation violation post-run | `ReviewSourceMutation` | Terminal (NeedsAttention, worktree KEPT) |
 //! | Head SHA gone at mirror fetch | `HeadShaUnavailable` | fourth route → `finish_skip` |
-//! | PR fetch 404 / closed-unmerged | `ReviewGone` | fourth route → `finish_skip` |
+//! | PR fetch 404 / closed-unmerged / merged | `ReviewGone` | fourth route → `finish_skip` |
 //! | Oversized diff | none (not an error) | direct `finish_skip` |
 //! | Valid result | none | history append + `complete_review` |
 //! | Infra (transport, git, IO, OCI) | `Infrastructure` | `finish_infrastructure` |
@@ -75,9 +75,14 @@ pub const REVIEW_FAILED_VERDICT_EVENT: &str = "review_failed_verdict";
 /// Dispatch event: head SHA unavailable → quiet skip.
 pub const REVIEW_SKIPPED_HEAD_SHA_UNAVAILABLE_EVENT: &str = "review_skipped_head_sha_unavailable";
 /// Builder-chosen event (does not name it): PR 404 /
-/// closed-unmerged between admission and claim → quiet skip. The
-/// `reason` field is `pr_not_found` | `closed_unmerged`.
+/// closed-unmerged / merged between admission and claim → quiet
+/// skip. The `reason` field is `pr_not_found` | `closed_unmerged` |
+/// `merged`.
 pub const REVIEW_SKIPPED_PR_GONE_EVENT: &str = "review_skipped_pr_gone";
+/// In-flight kill: the merge watcher cancelled the run because the
+/// PR merged mid-worker. Distinct from `review_skipped_pr_gone`
+/// (pre-dispatch) and from operator/timeout `finish_cancelled`.
+pub const REVIEW_CANCELLED_PR_MERGED_EVENT: &str = "review_cancelled_pr_merged";
 
 fn emit_started(target: &ReviewTarget, run_id: &str) {
     info!(
@@ -173,7 +178,20 @@ fn emit_skipped_pr_gone(target: &ReviewTarget, run_id: &str, reason: &str) {
         head_sha = target.head_sha,
         run_id = run_id,
         reason = reason,
-        "review skipped: PR gone (404 or closed-unmerged)"
+        "review skipped: PR gone (404, closed-unmerged, or merged)"
+    );
+}
+
+fn emit_cancelled_pr_merged(target: &ReviewTarget, run_id: &str, merge_commit_sha: Option<&str>) {
+    info!(
+        target: "caduceus",
+        event = REVIEW_CANCELLED_PR_MERGED_EVENT,
+        repo = target.repository.full_name(),
+        pr = target.pull_request,
+        head_sha = target.head_sha,
+        run_id = run_id,
+        merge_commit_sha = merge_commit_sha.unwrap_or(""),
+        "review cancelled in-flight: PR merged"
     );
 }
 
@@ -293,8 +311,9 @@ pub(crate) async fn run_review_claim(
 
     // 1. Fetch the PR wire row. 404 maps to `Ok(None)` in the
     //    transport (auto-review gone-state B) → gone skip;
-    //    closed-unmerged → gone skip; every other error classifies
-    //    and routes normally.
+    //    closed-unmerged → gone skip; merged (when cancel_on_merge)
+    //    → gone skip; every other error classifies and routes
+    //    normally.
     let pr = match fetch_pull_request(
         client.as_ref(),
         &target.repository.owner,
@@ -319,6 +338,13 @@ pub(crate) async fn run_review_claim(
     if pr.state.as_deref() == Some("closed") && pr.merged != Some(true) {
         let err = CaduceusError::ReviewGone {
             reason: "closed_unmerged".to_string(),
+        };
+        let class = classify_error(&err);
+        return handle_review_infra_or_retry(cfg, guard, &err, class).await;
+    }
+    if crate::infra::config::cancel_on_merge(&cfg) && pr.merged == Some(true) {
+        let err = CaduceusError::ReviewGone {
+            reason: "merged".to_string(),
         };
         let class = classify_error(&err);
         return handle_review_infra_or_retry(cfg, guard, &err, class).await;
@@ -503,7 +529,9 @@ pub(crate) async fn run_review_claim(
     };
 
     // 8. Dispatch through the configured executor (OCI in production;
-    //    the same trait-object seam as the issue path).
+    //    the same trait-object seam as the issue path). When
+    //    cancel_on_merge is on, run on a child token and spawn a
+    //    merge watcher that cancels only this run on Merged.
     let self_exe = match std::env::current_exe() {
         Ok(p) => p,
         Err(err) => {
@@ -515,6 +543,25 @@ pub(crate) async fn run_review_claim(
             return handle_review_infra_or_retry(cfg, guard, &err, class).await;
         }
     };
+    let cancel_merged = crate::infra::config::cancel_on_merge(&cfg);
+    let (spec_cancel, merge_watch) = if cancel_merged {
+        let run_cancel = cancellation.child_token();
+        let interval_secs = cfg
+            .auto_review()
+            .map(|ar| ar.merge_poll_interval_seconds)
+            .unwrap_or(crate::infra::config::DEFAULT_MERGE_POLL_INTERVAL_SECONDS);
+        let watch = super::merge_watch::spawn(
+            Arc::clone(&client),
+            target.repository.owner.clone(),
+            target.repository.repo.clone(),
+            target.pull_request,
+            run_cancel.clone(),
+            std::time::Duration::from_secs(interval_secs),
+        );
+        (run_cancel, Some(watch))
+    } else {
+        (cancellation.clone(), None)
+    };
     let spec = crate::executor::ExecutorSpec {
         self_exe,
         target: crate::executor::WorkTarget::PullRequest(target.clone()),
@@ -525,10 +572,20 @@ pub(crate) async fn run_review_claim(
         // verbatim, and the empty object is the documented default.
         context_json: "{}".to_string(),
         worker_command: cfg.worker_command.clone(),
-        cancellation: cancellation.clone(),
+        cancellation: spec_cancel,
     };
     emit_started(&target, &run_id);
-    let exec_outcome = match services.executor.run(&spec).await {
+    let exec_result = services.executor.run(&spec).await;
+    let (merge_killed, merge_sha) = if let Some(watch) = merge_watch {
+        watch.join.abort();
+        let _ = watch.join.await;
+        let killed = watch.killed.load(std::sync::atomic::Ordering::Acquire);
+        let sha = watch.merge_commit_sha.lock().ok().and_then(|g| g.clone());
+        (killed, sha)
+    } else {
+        (false, None)
+    };
+    let exec_outcome = match exec_result {
         Ok(o) => o,
         Err(err) => {
             let class = classify_error(&err);
@@ -536,6 +593,11 @@ pub(crate) async fn run_review_claim(
         }
     };
     let supervisor_outcome = exec_outcome.outcome.clone();
+    if supervisor_outcome.cancelled && merge_killed {
+        emit_cancelled_pr_merged(&target, &run_id, merge_sha.as_deref());
+        let _ = guard.finish_skip("review target gone: merged").await;
+        return Ok(TickOutcome::Processed);
+    }
     if supervisor_outcome.timed_out
         || supervisor_outcome.cancelled
         || supervisor_outcome.disk_pressure

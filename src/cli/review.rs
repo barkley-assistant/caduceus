@@ -92,6 +92,9 @@ struct ReviewRow {
     publication_state: String,
     publication_attempt_count: u32,
     next_publication_attempt: Option<String>,
+    /// Publication-terminal sentinel from `ReviewState` (e.g.
+    /// `merged`, `closed_unmerged`); distinct from queue `last_error`.
+    last_publish_error: Option<String>,
 }
 
 /// Defensively parsed fields of one history row's `result_json`
@@ -320,6 +323,7 @@ fn row_for(
         next_publication_attempt: state
             .and_then(|s| s.next_publish_at)
             .map(|t| t.to_rfc3339()),
+        last_publish_error: state.and_then(|s| s.last_publish_error.clone()),
     }
 }
 
@@ -732,6 +736,15 @@ fn render_show_human(
         "next_publication_attempt",
         row.next_publication_attempt.as_deref().unwrap_or("-"),
         None,
+    );
+    display::push_labelled(
+        &mut out,
+        style,
+        width,
+        2,
+        "last_publish_error",
+        row.last_publish_error.as_deref().unwrap_or("-"),
+        row.last_publish_error.as_ref().map(|_| display::RED),
     );
     out.push_str("  history:\n");
     if history.is_empty() {

@@ -9,7 +9,7 @@
 //!   adopted id, no duplicate create).
 //! - AC4: gone-states B (PR 404 → `PrNotFound`, zero HTTP), C
 //!   (closed-unmerged → `PrClosedUnmerged`, zero HTTP), D (merged →
-//!   publishes).
+//!   `PrMerged` under cancel-on-merge; publishes when disabled).
 //! - Voice gate: forbidden term → error before any HTTP.
 //! - Marker search: paged scan finds the marker id; page-cap error.
 
@@ -625,21 +625,8 @@ async fn pr_closed_unmerged_is_quiet_skip_with_no_http() {
 }
 
 #[tokio::test]
-async fn pr_merged_publishes() {
+async fn pr_merged_is_quiet_skip_with_no_http() {
     let gh = MockGitHub::start().await;
-    gh.mount_paged(
-        "/repos/octocat/hello-world/issues/42/comments",
-        vec![serde_json::json!([])],
-    )
-    .await;
-    gh.mount_status(
-        "POST",
-        "/repos/octocat/hello-world/issues/42/comments",
-        201,
-        comment_json(901, ""),
-    )
-    .await;
-
     let (client, cfg) = mock_client(&gh);
     let r = review();
     let outcome = publish(
@@ -655,11 +642,61 @@ async fn pr_merged_publishes() {
         },
     )
     .await
-    .expect("publish succeeds for merged PR");
+    .expect("publish returns for merged PR");
+    assert_eq!(
+        outcome,
+        StickyOutcome::PrMerged,
+        "merged PRs quiet-skip under default cancel_on_merge"
+    );
+    assert_eq!(gh.counts().total(), 0, "no HTTP on merged quiet skip");
+}
+
+#[tokio::test]
+async fn pr_merged_publishes_when_cancel_disabled() {
+    let gh = MockGitHub::start().await;
+    gh.mount_paged(
+        "/repos/octocat/hello-world/issues/42/comments",
+        vec![serde_json::json!([])],
+    )
+    .await;
+    gh.mount_status(
+        "POST",
+        "/repos/octocat/hello-world/issues/42/comments",
+        201,
+        comment_json(901, ""),
+    )
+    .await;
+
+    let (client, mut cfg) = mock_client(&gh);
+    cfg.auto_review = Some(caduceus::config::AutoReviewConfig {
+        enabled: true,
+        draft_pull_requests: false,
+        rerun_command: "/caduceus review".to_string(),
+        fork_policy: None,
+        publication_mode: PublicationMode::Update,
+        require_ci_pass: false,
+        cancel_if_merged: false,
+        merge_poll_interval_seconds: 30,
+    });
+    let r = review();
+    let outcome = publish(
+        &client,
+        &cfg,
+        "octocat",
+        "hello-world",
+        42,
+        &review_state(None),
+        &render_input(&r),
+        MergeStatus::Merged {
+            merge_commit_sha: "ff00ff".to_string(),
+        },
+    )
+    .await
+    .expect("publish succeeds when cancel disabled");
     assert_eq!(
         outcome,
         StickyOutcome::Published { comment_id: 901 },
-        "merged PRs publish (state input for #310)"
+        "cancel_if_merged: false restores publish-on-merge"
     );
 }
 

@@ -6,6 +6,13 @@
 use crate::github::client::Client;
 use crate::infra::error::{CaduceusError, CaduceusResult};
 
+/// Default Accept header for finalizer / admission merge polls.
+pub const MERGE_DETECT_ACCEPT: &str = "application/vnd.github+json";
+/// Distinct Accept header for the in-flight merge watcher so its
+/// polls never share an ETag cache entry with the finalizer's poll
+/// (`cache_key` includes Accept).
+pub const MERGE_WATCH_ACCEPT: &str = "application/vnd.github+json; caduceus-merge-watch=1";
+
 /// Outcome of polling a PR's merge status.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MergeStatus {
@@ -30,8 +37,22 @@ pub async fn poll_pr_merge_status(
     repo: &str,
     pr_number: u64,
 ) -> CaduceusResult<MergeStatus> {
+    poll_pr_merge_status_with_accept(client, owner, repo, pr_number, MERGE_DETECT_ACCEPT).await
+}
+
+/// [`poll_pr_merge_status`] with a caller-chosen `Accept` header.
+///
+/// The in-flight merge watcher uses [`MERGE_WATCH_ACCEPT`] so its
+/// polls never share an ETag cache entry with the finalizer's poll.
+pub async fn poll_pr_merge_status_with_accept(
+    client: &Client,
+    owner: &str,
+    repo: &str,
+    pr_number: u64,
+    accept: &str,
+) -> CaduceusResult<MergeStatus> {
     let path = format!("/repos/{owner}/{repo}/pulls/{pr_number}");
-    let resp = match client.get(&path, "application/vnd.github+json").await {
+    let resp = match client.get(&path, accept).await {
         Ok(resp) => resp,
         // The transport surfaces a 404 as a typed error, not an
         // `Ok` response: map it to the gone-state B input (

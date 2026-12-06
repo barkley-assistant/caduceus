@@ -7,7 +7,8 @@
 //!   `FailedRetryable` + persisted backoff, history row untouched).
 //! - AC2: stale-generation publication suppressed (history only, no
 //!   comment); monotonicity via the store's generation CAS.
-//! - AC3: merged → publishes; closed-unmerged → quiet skip + event;
+//! - AC3: merged → quiet skip + event (cancel-on-merge); publishes
+//!   when cancel disabled; closed-unmerged → quiet skip + event;
 //!   PR-404 → quiet skip.
 //! - AC4: persisted backoff survives a store re-open (restart);
 //!   `publication_attempt_count` is separate from worker attempts.
@@ -213,11 +214,60 @@ async fn happy_path_publishes_and_persists_terminal_state() {
 }
 
 // ---------------------------------------------------------------------------
-// AC3 row D: merged-and-current publishes
+// AC3 row D: merged → quiet skip + event under cancel-on-merge
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn merged_pr_publishes() {
+#[serial_test::serial]
+async fn merged_pr_is_quiet_skip_with_event() {
+    let gh = MockGitHub::start().await;
+    gh.mount(
+        "GET",
+        &format!("/repos/{OWNER}/{REPO}/pulls/{PR}"),
+        serde_json::json!({
+            "state": "closed",
+            "merged": true,
+            "merge_commit_sha": "ff00ff"
+        }),
+    )
+    .await;
+    let (client, cfg) = mock_client(&gh);
+    let (store, dir) = seeded_store("fin-merged", 1, PublicationState::Pending);
+
+    let capture = dir.join("events.log");
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&capture)
+        .expect("open capture file");
+    let (writer, guard) = tracing_appender::non_blocking(file);
+    let subscriber = build_test_subscriber(writer);
+
+    let outcome = {
+        let _guard = tracing::subscriber::set_default(subscriber);
+        finalize_review(&client, &cfg, &store, &due(1), now())
+            .await
+            .expect("finalize succeeds")
+    };
+    drop(guard);
+
+    assert_eq!(outcome, FinalizeOutcome::SkippedMerged);
+    let body = std::fs::read_to_string(&capture).expect("read capture file");
+    assert!(
+        body.contains("review_skipped_pr_merged"),
+        "skip event missing: {body}"
+    );
+
+    let state = load_state(&store);
+    assert_eq!(state.publication_state, PublicationState::Published);
+    assert_eq!(state.sticky_comment_id, None);
+    assert_eq!(state.last_publish_error.as_deref(), Some("merged"));
+    assert_eq!(state.last_verdict, Some(Verdict::Pass));
+    assert_eq!(gh.counts().mutations(), 0, "no comment mutation");
+}
+
+#[tokio::test]
+async fn merged_pr_publishes_when_cancel_disabled() {
     let gh = MockGitHub::start().await;
     gh.mount(
         "GET",
@@ -242,13 +292,58 @@ async fn merged_pr_publishes() {
     )
     .await;
     let (client, cfg) = mock_client(&gh);
-    let (store, _dir) = seeded_store("fin-merged", 1, PublicationState::Pending);
+    let cfg = {
+        let mut cfg = cfg;
+        cfg.auto_review = Some(caduceus::config::AutoReviewConfig {
+            enabled: true,
+            draft_pull_requests: false,
+            rerun_command: "/caduceus review".to_string(),
+            fork_policy: None,
+            publication_mode: PublicationMode::Update,
+            require_ci_pass: false,
+            cancel_if_merged: false,
+            merge_poll_interval_seconds: 30,
+        });
+        cfg
+    };
+    let (store, _dir) = seeded_store("fin-merged-off", 1, PublicationState::Pending);
 
     let outcome = finalize_review(&client, &cfg, &store, &due(1), now())
         .await
         .expect("finalize succeeds");
-    assert_eq!(outcome, FinalizeOutcome::Published, "merged publishes");
+    assert_eq!(outcome, FinalizeOutcome::Published, "flag off publishes");
     assert_eq!(load_state(&store).sticky_comment_id, Some(901));
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn merged_finalize_keeps_existing_sticky_comment_id() {
+    let gh = MockGitHub::start().await;
+    gh.mount(
+        "GET",
+        &format!("/repos/{OWNER}/{REPO}/pulls/{PR}"),
+        serde_json::json!({
+            "state": "closed",
+            "merged": true,
+            "merge_commit_sha": "ff00ff"
+        }),
+    )
+    .await;
+    let (client, cfg) = mock_client(&gh);
+    let (store, _dir) = seeded_store("fin-merged-keep", 1, PublicationState::Pending);
+    let mut state = load_state(&store);
+    state.sticky_comment_id = Some(50);
+    store.save_review_state(&state).expect("seed sticky id");
+
+    let outcome = finalize_review(&client, &cfg, &store, &due(1), now())
+        .await
+        .expect("finalize succeeds");
+    assert_eq!(outcome, FinalizeOutcome::SkippedMerged);
+    assert_eq!(
+        load_state(&store).sticky_comment_id,
+        Some(50),
+        "prior sticky comment must remain"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -922,6 +1017,8 @@ fn new_comment_cfg(mut cfg: Config) -> Config {
         fork_policy: None,
         publication_mode: PublicationMode::NewComment,
         require_ci_pass: false,
+        cancel_if_merged: true,
+        merge_poll_interval_seconds: 30,
     });
     cfg
 }

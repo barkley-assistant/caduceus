@@ -218,6 +218,27 @@ comments parse as generation 0. Crash-heal and gone-state marker adoption stay
 exactly-once per generation in both modes; an unknown value fails the config
 load.
 
+### Cancel on merge (default on)
+
+Closed or merged PRs are never admitted. When a PR merges **after** admission,
+`cancel_if_merged` (default `true`) cancels the review instead of posting a
+sticky comment:
+
+1. **Pre-dispatch** — if the PR is already merged when the claim fetches it,
+   quiet skip with `review_skipped_pr_gone` reason `merged`.
+2. **In-flight** — a run-scoped watcher polls GitHub every
+   `merge_poll_interval_seconds` (default `30`) and cancels only that worker's
+   child token on merge (`review_cancelled_pr_merged`). Sibling workers and the
+   tick are unaffected. Transport or API failures are fail-open (the run stays
+   up); the first failure and every tenth consecutive failure after that are
+   logged at warn so a permanently dead watcher is visible.
+3. **Finalize** — if the worker finished but the PR merged in the poll gap,
+   publication is skipped with `review_skipped_pr_merged` and
+   `last_publish_error: merged` (no comment HTTP).
+
+Set `auto_review.cancel_if_merged: false` to restore the previous
+dispatch-run-and-publish-on-merge behaviour at all three stages.
+
 ## Config reference
 
 All keys below are validated at load time; `deny_unknown_fields` is on both the
@@ -226,16 +247,18 @@ failure, not a silent ignore.
 
 | Key (YAML) | Type | Default | Source | Notes |
 |---|---|---|---|---|
-| `auto_review` | block | absent (disabled) | `src/infra/config/mod.rs:213` | Absent means disabled; no downstream code may read it |
-| `auto_review.enabled` | `bool` | `false` | `:216` | Explicit opt-in |
-| `auto_review.draft_pull_requests` | `bool` | `false` | `:219` | When `false`, drafts skip with `review_skipped_draft` |
-| `auto_review.rerun_command` | `string` | `/caduceus review` | `:226` | Trusted-comment re-review trigger; must be non-empty and start with `/` |
-| `auto_review.fork_policy.allow_fork_prs` | `list[string]` | `[]` | `:228-262` | Per-repo opt-in for fork PRs; empty = fail-closed, no fork review |
-| `auto_review.require_ci_pass` | `bool` | `true` | `:238` | Gate admission on green CI; `false` restores fire-on-push |
-| `max_reviews_per_tick` | `u32` | `worker_parallelism × 4` | `:303` | Top-level; `0` = unbounded |
-| `state_backend` | `String` | `"json"` | `:244` | `"json"` or `"sqlite"`; review supports both |
-| `executor_mode` | `ExecutorKind` | `TrustedHost` | `:841` | Auto Review requires `oci` |
-| `sandbox` | block | absent | `:860-865` | Required when `executor_mode: oci` |
+| `auto_review` | block | absent (disabled) | `src/infra/config/mod.rs:216` | Absent means disabled; no downstream code may read it |
+| `auto_review.enabled` | `bool` | `false` | `:219` | Explicit opt-in |
+| `auto_review.draft_pull_requests` | `bool` | `false` | `:222` | When `false`, drafts skip with `review_skipped_draft` |
+| `auto_review.rerun_command` | `string` | `/caduceus review` | `:229` | Trusted-comment re-review trigger; must be non-empty and start with `/` |
+| `auto_review.fork_policy.allow_fork_prs` | `list[string]` | `[]` | `:236, :279` | Per-repo opt-in for fork PRs; empty = fail-closed, no fork review |
+| `auto_review.require_ci_pass` | `bool` | `true` | `:247` | Gate admission on green CI; `false` restores fire-on-push |
+| `auto_review.cancel_if_merged` | `bool` | `true` | `:251` | Cancel reviews whose PR merges; `false` restores publish-on-merge |
+| `auto_review.merge_poll_interval_seconds` | `u64` | `30` | `:254` | In-flight merge-watcher poll interval; must be `> 0` |
+| `max_reviews_per_tick` | `u32` | `worker_parallelism × 4` | `:378` | Top-level; `0` = unbounded |
+| `state_backend` | `String` | `"json"` | `:319` | `"json"` or `"sqlite"`; review supports both |
+| `executor_mode` | `ExecutorKind` | `TrustedHost` | `:425` | Auto Review requires `oci` |
+| `sandbox` | block | absent | `:136, :437` | Required when `executor_mode: oci` |
 
 ### The `autoreview` label
 
@@ -302,15 +325,22 @@ may be blocked by:
 - An unavailable head SHA (`review_skipped_head_sha_unavailable`) — the PR was
   force-pushed and the old SHA is gone. The next poll discovers the new SHA and
   admits a new review. Not `NeedsAttention`.
-- A gone PR (`review_skipped_pr_gone` with reason `pr_not_found` or
-  `closed_unmerged`) — permanently moot. Not `NeedsAttention`.
+- A gone PR (`review_skipped_pr_gone` with reason `pr_not_found`,
+  `closed_unmerged`, or `merged`) — permanently moot. Not `NeedsAttention`.
+- An in-flight merge cancel (`review_cancelled_pr_merged`) — terminal skip,
+  attempts unchanged. Not a requeue.
+- A finalize merge skip (`last_publish_error: merged`, event
+  `review_skipped_pr_merged`) — the worker finished; only the sticky comment
+  was suppressed. Queue phase stays `Done`.
 
 ### Failed finalization or publication
 
 If the sticky comment fails to publish, `ReviewState` enters `FailedRetryable`
 with `publication_attempt_count`, `next_publish_at`, and `last_publish_error`
 persisted. The model is never re-run because publication failed; resume is
-idempotent via `sticky_comment_id`.
+idempotent via `sticky_comment_id`. A quiet merge skip also sets
+`last_publish_error: merged` but leaves the review `Done` with
+`publication_state` published and no comment HTTP.
 
 ### Draft PRs are skipped
 

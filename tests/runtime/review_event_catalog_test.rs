@@ -9,11 +9,12 @@
 
 use caduceus::runtime::audit::review_events::{
     ADMITTED_EVENT, DISCOVERED_EVENT, EVENT_PUBLISHED, EVENT_PUBLISH_FAILED_RETRYABLE,
-    EVENT_PUBLISH_STARTED, EVENT_SUPPRESSED_STALE_GENERATION, FORK_SKIP_EVENT,
-    MUTATION_VIOLATION_EVENT, OVERSIZED_PR_EVENT, RERUN_REQUESTED_EVENT,
-    RERUN_SKIPPED_IN_PROGRESS_EVENT, RERUN_SKIPPED_UNTRUSTED_EVENT, REVIEW_EXECUTION_FAILED_EVENT,
-    REVIEW_FAILED_VERDICT_EVENT, REVIEW_MIGRATION_TERMINATED_INVESTIGATION_EVENT,
-    REVIEW_PASSED_EVENT, REVIEW_RETRY_SCHEDULED_EVENT, REVIEW_SKIPPED_HEAD_SHA_UNAVAILABLE_EVENT,
+    EVENT_PUBLISH_STARTED, EVENT_SKIPPED_PR_MERGED, EVENT_SUPPRESSED_STALE_GENERATION,
+    FORK_SKIP_EVENT, MUTATION_VIOLATION_EVENT, OVERSIZED_PR_EVENT, RERUN_REQUESTED_EVENT,
+    RERUN_SKIPPED_IN_PROGRESS_EVENT, RERUN_SKIPPED_UNTRUSTED_EVENT,
+    REVIEW_CANCELLED_PR_MERGED_EVENT, REVIEW_EXECUTION_FAILED_EVENT, REVIEW_FAILED_VERDICT_EVENT,
+    REVIEW_MIGRATION_TERMINATED_INVESTIGATION_EVENT, REVIEW_PASSED_EVENT,
+    REVIEW_RETRY_SCHEDULED_EVENT, REVIEW_SKIPPED_HEAD_SHA_UNAVAILABLE_EVENT,
     REVIEW_SKIPPED_PR_GONE_EVENT, REVIEW_STARTED_EVENT, REVIEW_WORKER_COMPLETED_EVENT,
     SKIPPED_ALREADY_COMPLETE_EVENT, SKIPPED_CI_FAILED_EVENT, SKIPPED_CI_PENDING_EVENT,
     SKIPPED_DRAFT_EVENT, STALE_SHA_EVENT,
@@ -21,9 +22,8 @@ use caduceus::runtime::audit::review_events::{
 
 #[test]
 fn dar_section_13_catalog_names_match_exactly() {
-    // The catalog block (docs/architecture/auto-review.md lines
-    // 592–605), one assert per line so a failure names the offending
-    // event. Order matches the catalog listing.
+    // The catalog is this test: one assert per name so a failure
+    // names the offending event.
     assert_eq!(DISCOVERED_EVENT, "review_discovered");
     assert_eq!(
         SKIPPED_ALREADY_COMPLETE_EVENT,
@@ -46,6 +46,10 @@ fn dar_section_13_catalog_names_match_exactly() {
         "review_skipped_head_sha_unavailable"
     );
     assert_eq!(REVIEW_SKIPPED_PR_GONE_EVENT, "review_skipped_pr_gone");
+    assert_eq!(
+        REVIEW_CANCELLED_PR_MERGED_EVENT,
+        "review_cancelled_pr_merged"
+    );
     assert_eq!(OVERSIZED_PR_EVENT, "review_skipped_oversized_pr");
     assert_eq!(EVENT_PUBLISH_STARTED, "review_publish_started");
     assert_eq!(EVENT_PUBLISHED, "review_published");
@@ -57,6 +61,7 @@ fn dar_section_13_catalog_names_match_exactly() {
         EVENT_SUPPRESSED_STALE_GENERATION,
         "review_publication_suppressed_stale_generation"
     );
+    assert_eq!(EVENT_SKIPPED_PR_MERGED, "review_skipped_pr_merged");
     assert_eq!(STALE_SHA_EVENT, "review_stale_sha_observed");
     assert_eq!(RERUN_REQUESTED_EVENT, "review_rerun_requested");
     assert_eq!(

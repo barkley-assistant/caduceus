@@ -43,6 +43,8 @@ fn discovery_config(root: &Path, api_base: &str) -> Config {
         fork_policy: None,
         publication_mode: caduceus::config::PublicationMode::Update,
         require_ci_pass: false,
+        cancel_if_merged: true,
+        merge_poll_interval_seconds: 30,
     });
     cfg
 }
